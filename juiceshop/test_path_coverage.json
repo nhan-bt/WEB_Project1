@@ -1,0 +1,105 @@
+{
+  "generator": "TestPathGenerator",
+  "schema_version": "1.0",
+  "model": {
+    "name": "juiceshop_basket_access_control",
+    "sha256": "fe13386b5aaa7d9cfe158fba7028db2dac47a6ea16e540abcb2cfbcd489bca44"
+  },
+  "states": {
+    "total": 3,
+    "reachable": 3,
+    "unreachable": [],
+    "covered_structural": 3,
+    "covered_feasible": 0,
+    "structural_ratio": 1.0,
+    "feasible_ratio": 0.0,
+    "uncovered_structural": [],
+    "uncovered_feasible": [
+      "ANON",
+      "AUTHENTICATED",
+      "BASKET_NONEMPTY"
+    ]
+  },
+  "positive_transitions": {
+    "total": 5,
+    "reachable": 5,
+    "covered_structural": 5,
+    "covered_feasible": 0,
+    "structural_ratio": 1.0,
+    "feasible_ratio": 0.0,
+    "uncovered_structural": [],
+    "uncovered_feasible": [
+      "T_REGISTER",
+      "T_LOGIN",
+      "T_ADD_ITEM",
+      "T_UPDATE_ITEM",
+      "T_VIEW_BASKET"
+    ]
+  },
+  "transition_pairs": {
+    "possible": 8,
+    "covered_structural": 8,
+    "covered_feasible": 0,
+    "structural_ratio": 1.0,
+    "uncovered_structural": []
+  },
+  "negative_transitions": {
+    "total": 4,
+    "with_generated_path": 4,
+    "with_feasible_path": 0,
+    "structural_ratio": 1.0,
+    "feasible_ratio": 0.0,
+    "without_path": [],
+    "not_feasible": [
+      "NT_REGISTER_PRIVILEGED",
+      "NT_ADD_FOREIGN_BASKET",
+      "NT_NEGATIVE_QTY",
+      "NT_VIEW_FOREIGN_BASKET"
+    ],
+    "not_api_reachable": []
+  },
+  "security_rules": {
+    "rules_file_loaded": true,
+    "implemented_total": 0,
+    "linked_to_paths": [
+      "JSR-BASKET-OWN-01",
+      "JSR-QTY-01",
+      "JSR-ROLE-01"
+    ],
+    "linked_count": 0,
+    "not_linked": [],
+    "unknown_rule_ids_in_paths": [],
+    "excluded_not_applicable": [],
+    "with_feasibility_witness": [],
+    "with_generated_test_data": {
+      "status": "NOT_MEASURED",
+      "note": "test_data_generator.py has not run."
+    },
+    "executed_on_backend": {
+      "status": "NOT_MEASURED"
+    },
+    "verified_by_oracle": {
+      "status": "NOT_MEASURED"
+    },
+    "level": "PATH_COVERAGE_ONLY"
+  },
+  "paths": {
+    "total": 16,
+    "by_type": {
+      "positive": 12,
+      "negative": 4
+    },
+    "by_feasibility": {
+      "positive": {
+        "UNKNOWN": 12
+      },
+      "negative": {
+        "UNKNOWN": 4
+      }
+    }
+  },
+  "executed_coverage": {
+    "status": "NOT_MEASURED",
+    "note": "No API call was made by this module; nothing is counted as executed or verified."
+  }
+}

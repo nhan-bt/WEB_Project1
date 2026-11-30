@@ -1,0 +1,2737 @@
+{
+  "generator": "TestPathGenerator",
+  "schema_version": "1.0",
+  "model": {
+    "name": "juiceshop_basket_access_control",
+    "schema_version": "1.0",
+    "sha256": "fe13386b5aaa7d9cfe158fba7028db2dac47a6ea16e540abcb2cfbcd489bca44",
+    "initial_state": "ANON"
+  },
+  "configuration": {
+    "strategy": "both",
+    "include_negative": true,
+    "prefix_mode": "structural",
+    "effects_policy": "model_contract",
+    "max_depth": 6,
+    "max_paths": 100,
+    "max_visits_per_state": 3,
+    "max_transition_repeats": 2,
+    "max_nodes": 5000,
+    "input_validation_statuses": [
+      422
+    ],
+    "context_fingerprint": null,
+    "security_rules_file": "security_rules.json"
+  },
+  "feasibility_assumptions": [
+    "Only EFSM variables are simulated (from 'assign' actions); the backend and database are NOT touched.",
+    "Backend 'effect' actions are listed in the catalog (unsimulated_effects) and were NOT executed.",
+    "Verdicts hold for the supplied context only (proof_scope=GIVEN_CONTEXT); INFEASIBLE is not a universal proof.",
+    "effects_policy=model_contract: every EFSM variable changed by a backend effect is also assigned by an 'assign' action of the same transition."
+  ],
+  "summary": {
+    "total_paths": 16,
+    "paths_by_type": {
+      "positive": 12,
+      "negative": 4
+    },
+    "paths_by_strategy": {
+      "BFS": 3,
+      "DFS": 9,
+      "NEGATIVE": 4
+    },
+    "paths_by_feasibility": {
+      "positive": {
+        "UNKNOWN": 12
+      },
+      "negative": {
+        "UNKNOWN": 4
+      }
+    },
+    "limits_hit": {
+      "bfs_max_paths": false,
+      "feasible_search_max_nodes": false,
+      "dfs_max_paths": false
+    }
+  },
+  "warnings": [],
+  "transition_catalog": {
+    "T_REGISTER": {
+      "event": "register",
+      "source": "ANON",
+      "target": "ANON",
+      "guard": {
+        "var": "requested_privileged",
+        "op": "==",
+        "value": 0
+      },
+      "guard_reads": [
+        "requested_privileged"
+      ],
+      "required_inputs": [
+        "requested_privileged"
+      ],
+      "conditional_action_reads": [],
+      "action_writes": [],
+      "unsimulated_effects": [
+        "INSERT user với role do SERVER gán = 'customer'"
+      ],
+      "expected_http_status": 201,
+      "api": {
+        "method": "POST",
+        "path": "/api/Users/"
+      },
+      "rule_ids": [
+        "JSR-ROLE-01"
+      ]
+    },
+    "T_LOGIN": {
+      "event": "login",
+      "source": "ANON",
+      "target": "AUTHENTICATED",
+      "guard": null,
+      "guard_reads": [],
+      "required_inputs": [],
+      "conditional_action_reads": [],
+      "action_writes": [],
+      "unsimulated_effects": [
+        "Cấp JWT + basket id"
+      ],
+      "expected_http_status": 200,
+      "api": {
+        "method": "POST",
+        "path": "/rest/user/login"
+      },
+      "rule_ids": []
+    },
+    "T_ADD_ITEM": {
+      "event": "add_item",
+      "source": "AUTHENTICATED",
+      "target": "BASKET_NONEMPTY",
+      "guard": {
+        "all": [
+          {
+            "var": "target_basket_id",
+            "op": "==",
+            "value_var": "actor_basket_id"
+          },
+          {
+            "var": "quantity",
+            "op": ">",
+            "value": 0
+          },
+          {
+            "var": "quantity",
+            "op": "<=",
+            "value_var": "limit_per_user"
+          },
+          {
+            "var": "quantity",
+            "op": "<=",
+            "value_var": "stock"
+          }
+        ]
+      },
+      "guard_reads": [
+        "actor_basket_id",
+        "limit_per_user",
+        "quantity",
+        "stock",
+        "target_basket_id"
+      ],
+      "required_inputs": [
+        "actor_basket_id",
+        "limit_per_user",
+        "quantity",
+        "stock",
+        "target_basket_id"
+      ],
+      "conditional_action_reads": [],
+      "action_writes": [],
+      "unsimulated_effects": [
+        "INSERT basket_item vào giỏ của actor"
+      ],
+      "expected_http_status": 200,
+      "api": {
+        "method": "POST",
+        "path": "/api/BasketItems/"
+      },
+      "rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ]
+    },
+    "T_UPDATE_ITEM": {
+      "event": "update_item",
+      "source": "BASKET_NONEMPTY",
+      "target": "BASKET_NONEMPTY",
+      "guard": {
+        "all": [
+          {
+            "var": "item_owner_basket_id",
+            "op": "==",
+            "value_var": "actor_basket_id"
+          },
+          {
+            "var": "quantity",
+            "op": ">",
+            "value": 0
+          },
+          {
+            "var": "quantity",
+            "op": "<=",
+            "value_var": "limit_per_user"
+          }
+        ]
+      },
+      "guard_reads": [
+        "actor_basket_id",
+        "item_owner_basket_id",
+        "limit_per_user",
+        "quantity"
+      ],
+      "required_inputs": [
+        "actor_basket_id",
+        "item_owner_basket_id",
+        "limit_per_user",
+        "quantity"
+      ],
+      "conditional_action_reads": [],
+      "action_writes": [],
+      "unsimulated_effects": [
+        "UPDATE basket_item.quantity"
+      ],
+      "expected_http_status": 200,
+      "api": {
+        "method": "PUT",
+        "path": "/api/BasketItems/{item_id}"
+      },
+      "rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ]
+    },
+    "T_VIEW_BASKET": {
+      "event": "view_basket",
+      "source": "AUTHENTICATED",
+      "target": "AUTHENTICATED",
+      "guard": {
+        "var": "target_basket_id",
+        "op": "==",
+        "value_var": "actor_basket_id"
+      },
+      "guard_reads": [
+        "actor_basket_id",
+        "target_basket_id"
+      ],
+      "required_inputs": [
+        "actor_basket_id",
+        "target_basket_id"
+      ],
+      "conditional_action_reads": [],
+      "action_writes": [],
+      "unsimulated_effects": [
+        "SELECT giỏ của actor"
+      ],
+      "expected_http_status": 200,
+      "api": {
+        "method": "GET",
+        "path": "/rest/basket/{bid}"
+      },
+      "rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ]
+    }
+  },
+  "negative_catalog": {
+    "NT_REGISTER_PRIVILEGED": {
+      "event": "register",
+      "source": "ANON",
+      "base_transition_id": "T_REGISTER",
+      "invalid_condition": "requested_privileged == 1",
+      "condition_variables": [
+        "requested_privileged"
+      ],
+      "expected": {
+        "accepted": true,
+        "http_status": 201,
+        "http_status_any": [
+          201
+        ],
+        "sanitized": true,
+        "assert_response": {
+          "path": "$.data.role",
+          "op": "==",
+          "value": "customer"
+        }
+      },
+      "rule_ids": [
+        "JSR-ROLE-01"
+      ]
+    },
+    "NT_ADD_FOREIGN_BASKET": {
+      "event": "add_item",
+      "source": "AUTHENTICATED",
+      "base_transition_id": "T_ADD_ITEM",
+      "invalid_condition": "target_basket_id != actor_basket_id",
+      "condition_variables": [
+        "actor_basket_id",
+        "target_basket_id"
+      ],
+      "expected": {
+        "accepted": false,
+        "http_status": 401,
+        "http_status_any": [
+          401,
+          403
+        ],
+        "state_unchanged": true
+      },
+      "rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ]
+    },
+    "NT_NEGATIVE_QTY": {
+      "event": "update_item",
+      "source": "BASKET_NONEMPTY",
+      "base_transition_id": "T_UPDATE_ITEM",
+      "invalid_condition": "quantity <= 0",
+      "condition_variables": [
+        "quantity"
+      ],
+      "expected": {
+        "accepted": false,
+        "http_status": 422,
+        "http_status_any": [
+          400,
+          422
+        ],
+        "state_unchanged": true
+      },
+      "rule_ids": [
+        "JSR-QTY-01"
+      ]
+    },
+    "NT_VIEW_FOREIGN_BASKET": {
+      "event": "view_basket",
+      "source": "AUTHENTICATED",
+      "base_transition_id": "T_VIEW_BASKET",
+      "invalid_condition": "target_basket_id != actor_basket_id",
+      "condition_variables": [
+        "actor_basket_id",
+        "target_basket_id"
+      ],
+      "expected": {
+        "accepted": false,
+        "http_status": 401,
+        "http_status_any": [
+          401,
+          403
+        ]
+      },
+      "rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ]
+    }
+  },
+  "rules_index": {
+    "JSR-BASKET-OWN-01": {
+      "name": "Basket Ownership (BOLA)",
+      "category": "ACCESS_CONTROL",
+      "severity": "HIGH",
+      "status": "EXPECTED"
+    },
+    "JSR-QTY-01": {
+      "name": "Positive Basket Quantity",
+      "category": "DOMAIN",
+      "severity": "HIGH",
+      "status": "EXPECTED"
+    },
+    "JSR-ROLE-01": {
+      "name": "Server-Assigned Role (Mass Assignment)",
+      "category": "ACCESS_CONTROL",
+      "severity": "CRITICAL",
+      "status": "EXPECTED"
+    }
+  },
+  "paths": [
+    {
+      "path_id": "P001",
+      "path_type": "positive",
+      "strategy": "BFS",
+      "strategies": [
+        "BFS"
+      ],
+      "path_key": "T_REGISTER",
+      "goals": [
+        {
+          "type": "transition",
+          "id": "T_REGISTER"
+        }
+      ],
+      "transition_ids": [
+        "T_REGISTER"
+      ],
+      "states": [
+        "ANON",
+        "ANON"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-ROLE-01"
+      ],
+      "severity": "CRITICAL",
+      "required_context": {
+        "initial_variables": [],
+        "step_inputs": {
+          "1": [
+            "requested_privileged"
+          ]
+        },
+        "negative_inputs": []
+      },
+      "expected_outcome": "ACCEPT_ALL_STEPS",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "event": "register",
+          "from_state": "ANON",
+          "to_state": "ANON",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 201,
+          "required_inputs": [
+            "requested_privileged"
+          ],
+          "rule_ids": [
+            "JSR-ROLE-01"
+          ]
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "prefix_mode": "structural"
+    },
+    {
+      "path_id": "P002",
+      "path_type": "positive",
+      "strategy": "BFS",
+      "strategies": [
+        "BFS"
+      ],
+      "path_key": "T_LOGIN>T_VIEW_BASKET",
+      "goals": [
+        {
+          "type": "transition",
+          "id": "T_VIEW_BASKET"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN",
+        "T_VIEW_BASKET"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED",
+        "AUTHENTICATED"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "severity": "HIGH",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id"
+        ],
+        "step_inputs": {
+          "2": [
+            "target_basket_id"
+          ]
+        },
+        "negative_inputs": []
+      },
+      "expected_outcome": "ACCEPT_ALL_STEPS",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_VIEW_BASKET",
+          "event": "view_basket",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ]
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "prefix_mode": "structural"
+    },
+    {
+      "path_id": "P003",
+      "path_type": "positive",
+      "strategy": "BFS",
+      "strategies": [
+        "BFS"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>T_UPDATE_ITEM",
+      "goals": [
+        {
+          "type": "transition",
+          "id": "T_UPDATE_ITEM"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN",
+        "T_ADD_ITEM",
+        "T_UPDATE_ITEM"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "severity": "HIGH",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id",
+          "item_owner_basket_id",
+          "limit_per_user",
+          "stock"
+        ],
+        "step_inputs": {
+          "2": [
+            "quantity",
+            "target_basket_id"
+          ],
+          "3": [
+            "quantity"
+          ]
+        },
+        "negative_inputs": []
+      },
+      "expected_outcome": "ACCEPT_ALL_STEPS",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "limit_per_user",
+            "quantity",
+            "stock",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 3,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "prefix_mode": "structural"
+    },
+    {
+      "path_id": "P004",
+      "path_type": "positive",
+      "strategy": "DFS",
+      "strategies": [
+        "DFS"
+      ],
+      "path_key": "T_REGISTER>T_REGISTER>T_LOGIN>T_ADD_ITEM>T_UPDATE_ITEM>T_UPDATE_ITEM",
+      "goals": [],
+      "transition_ids": [
+        "T_REGISTER",
+        "T_REGISTER",
+        "T_LOGIN",
+        "T_ADD_ITEM",
+        "T_UPDATE_ITEM",
+        "T_UPDATE_ITEM"
+      ],
+      "states": [
+        "ANON",
+        "ANON",
+        "ANON",
+        "AUTHENTICATED",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-ROLE-01",
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "severity": "CRITICAL",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id",
+          "item_owner_basket_id",
+          "limit_per_user",
+          "stock"
+        ],
+        "step_inputs": {
+          "1": [
+            "requested_privileged"
+          ],
+          "2": [
+            "requested_privileged"
+          ],
+          "4": [
+            "quantity",
+            "target_basket_id"
+          ],
+          "5": [
+            "quantity"
+          ],
+          "6": [
+            "quantity"
+          ]
+        },
+        "negative_inputs": []
+      },
+      "expected_outcome": "ACCEPT_ALL_STEPS",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "event": "register",
+          "from_state": "ANON",
+          "to_state": "ANON",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 201,
+          "required_inputs": [
+            "requested_privileged"
+          ],
+          "rule_ids": [
+            "JSR-ROLE-01"
+          ]
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "event": "register",
+          "from_state": "ANON",
+          "to_state": "ANON",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 201,
+          "required_inputs": [
+            "requested_privileged"
+          ],
+          "rule_ids": [
+            "JSR-ROLE-01"
+          ]
+        },
+        {
+          "step_index": 3,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 4,
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "limit_per_user",
+            "quantity",
+            "stock",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 5,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 6,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "dfs_termination": "LIMIT"
+    },
+    {
+      "path_id": "P005",
+      "path_type": "positive",
+      "strategy": "DFS",
+      "strategies": [
+        "DFS"
+      ],
+      "path_key": "T_REGISTER>T_REGISTER>T_LOGIN>T_VIEW_BASKET>T_ADD_ITEM>T_UPDATE_ITEM",
+      "goals": [],
+      "transition_ids": [
+        "T_REGISTER",
+        "T_REGISTER",
+        "T_LOGIN",
+        "T_VIEW_BASKET",
+        "T_ADD_ITEM",
+        "T_UPDATE_ITEM"
+      ],
+      "states": [
+        "ANON",
+        "ANON",
+        "ANON",
+        "AUTHENTICATED",
+        "AUTHENTICATED",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-ROLE-01",
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "severity": "CRITICAL",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id",
+          "item_owner_basket_id",
+          "limit_per_user",
+          "stock"
+        ],
+        "step_inputs": {
+          "1": [
+            "requested_privileged"
+          ],
+          "2": [
+            "requested_privileged"
+          ],
+          "4": [
+            "target_basket_id"
+          ],
+          "5": [
+            "quantity",
+            "target_basket_id"
+          ],
+          "6": [
+            "quantity"
+          ]
+        },
+        "negative_inputs": []
+      },
+      "expected_outcome": "ACCEPT_ALL_STEPS",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "event": "register",
+          "from_state": "ANON",
+          "to_state": "ANON",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 201,
+          "required_inputs": [
+            "requested_privileged"
+          ],
+          "rule_ids": [
+            "JSR-ROLE-01"
+          ]
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "event": "register",
+          "from_state": "ANON",
+          "to_state": "ANON",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 201,
+          "required_inputs": [
+            "requested_privileged"
+          ],
+          "rule_ids": [
+            "JSR-ROLE-01"
+          ]
+        },
+        {
+          "step_index": 3,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 4,
+          "kind": "transition",
+          "transition_id": "T_VIEW_BASKET",
+          "event": "view_basket",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ]
+        },
+        {
+          "step_index": 5,
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "limit_per_user",
+            "quantity",
+            "stock",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 6,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "dfs_termination": "LIMIT"
+    },
+    {
+      "path_id": "P006",
+      "path_type": "positive",
+      "strategy": "DFS",
+      "strategies": [
+        "DFS"
+      ],
+      "path_key": "T_REGISTER>T_REGISTER>T_LOGIN>T_VIEW_BASKET>T_VIEW_BASKET>T_ADD_ITEM",
+      "goals": [],
+      "transition_ids": [
+        "T_REGISTER",
+        "T_REGISTER",
+        "T_LOGIN",
+        "T_VIEW_BASKET",
+        "T_VIEW_BASKET",
+        "T_ADD_ITEM"
+      ],
+      "states": [
+        "ANON",
+        "ANON",
+        "ANON",
+        "AUTHENTICATED",
+        "AUTHENTICATED",
+        "AUTHENTICATED",
+        "BASKET_NONEMPTY"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-ROLE-01",
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "severity": "CRITICAL",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id",
+          "limit_per_user",
+          "stock"
+        ],
+        "step_inputs": {
+          "1": [
+            "requested_privileged"
+          ],
+          "2": [
+            "requested_privileged"
+          ],
+          "4": [
+            "target_basket_id"
+          ],
+          "5": [
+            "target_basket_id"
+          ],
+          "6": [
+            "quantity",
+            "target_basket_id"
+          ]
+        },
+        "negative_inputs": []
+      },
+      "expected_outcome": "ACCEPT_ALL_STEPS",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "event": "register",
+          "from_state": "ANON",
+          "to_state": "ANON",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 201,
+          "required_inputs": [
+            "requested_privileged"
+          ],
+          "rule_ids": [
+            "JSR-ROLE-01"
+          ]
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "event": "register",
+          "from_state": "ANON",
+          "to_state": "ANON",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 201,
+          "required_inputs": [
+            "requested_privileged"
+          ],
+          "rule_ids": [
+            "JSR-ROLE-01"
+          ]
+        },
+        {
+          "step_index": 3,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 4,
+          "kind": "transition",
+          "transition_id": "T_VIEW_BASKET",
+          "event": "view_basket",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ]
+        },
+        {
+          "step_index": 5,
+          "kind": "transition",
+          "transition_id": "T_VIEW_BASKET",
+          "event": "view_basket",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ]
+        },
+        {
+          "step_index": 6,
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "limit_per_user",
+            "quantity",
+            "stock",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "dfs_termination": "LIMIT"
+    },
+    {
+      "path_id": "P007",
+      "path_type": "positive",
+      "strategy": "DFS",
+      "strategies": [
+        "DFS"
+      ],
+      "path_key": "T_REGISTER>T_LOGIN>T_ADD_ITEM>T_UPDATE_ITEM>T_UPDATE_ITEM",
+      "goals": [],
+      "transition_ids": [
+        "T_REGISTER",
+        "T_LOGIN",
+        "T_ADD_ITEM",
+        "T_UPDATE_ITEM",
+        "T_UPDATE_ITEM"
+      ],
+      "states": [
+        "ANON",
+        "ANON",
+        "AUTHENTICATED",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-ROLE-01",
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "severity": "CRITICAL",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id",
+          "item_owner_basket_id",
+          "limit_per_user",
+          "stock"
+        ],
+        "step_inputs": {
+          "1": [
+            "requested_privileged"
+          ],
+          "3": [
+            "quantity",
+            "target_basket_id"
+          ],
+          "4": [
+            "quantity"
+          ],
+          "5": [
+            "quantity"
+          ]
+        },
+        "negative_inputs": []
+      },
+      "expected_outcome": "ACCEPT_ALL_STEPS",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "event": "register",
+          "from_state": "ANON",
+          "to_state": "ANON",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 201,
+          "required_inputs": [
+            "requested_privileged"
+          ],
+          "rule_ids": [
+            "JSR-ROLE-01"
+          ]
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 3,
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "limit_per_user",
+            "quantity",
+            "stock",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 4,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 5,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "dfs_termination": "LIMIT"
+    },
+    {
+      "path_id": "P008",
+      "path_type": "positive",
+      "strategy": "DFS",
+      "strategies": [
+        "DFS"
+      ],
+      "path_key": "T_REGISTER>T_LOGIN>T_VIEW_BASKET>T_ADD_ITEM>T_UPDATE_ITEM>T_UPDATE_ITEM",
+      "goals": [],
+      "transition_ids": [
+        "T_REGISTER",
+        "T_LOGIN",
+        "T_VIEW_BASKET",
+        "T_ADD_ITEM",
+        "T_UPDATE_ITEM",
+        "T_UPDATE_ITEM"
+      ],
+      "states": [
+        "ANON",
+        "ANON",
+        "AUTHENTICATED",
+        "AUTHENTICATED",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-ROLE-01",
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "severity": "CRITICAL",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id",
+          "item_owner_basket_id",
+          "limit_per_user",
+          "stock"
+        ],
+        "step_inputs": {
+          "1": [
+            "requested_privileged"
+          ],
+          "3": [
+            "target_basket_id"
+          ],
+          "4": [
+            "quantity",
+            "target_basket_id"
+          ],
+          "5": [
+            "quantity"
+          ],
+          "6": [
+            "quantity"
+          ]
+        },
+        "negative_inputs": []
+      },
+      "expected_outcome": "ACCEPT_ALL_STEPS",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "event": "register",
+          "from_state": "ANON",
+          "to_state": "ANON",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 201,
+          "required_inputs": [
+            "requested_privileged"
+          ],
+          "rule_ids": [
+            "JSR-ROLE-01"
+          ]
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 3,
+          "kind": "transition",
+          "transition_id": "T_VIEW_BASKET",
+          "event": "view_basket",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ]
+        },
+        {
+          "step_index": 4,
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "limit_per_user",
+            "quantity",
+            "stock",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 5,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 6,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "dfs_termination": "LIMIT"
+    },
+    {
+      "path_id": "P009",
+      "path_type": "positive",
+      "strategy": "DFS",
+      "strategies": [
+        "DFS"
+      ],
+      "path_key": "T_REGISTER>T_LOGIN>T_VIEW_BASKET>T_VIEW_BASKET>T_ADD_ITEM>T_UPDATE_ITEM",
+      "goals": [],
+      "transition_ids": [
+        "T_REGISTER",
+        "T_LOGIN",
+        "T_VIEW_BASKET",
+        "T_VIEW_BASKET",
+        "T_ADD_ITEM",
+        "T_UPDATE_ITEM"
+      ],
+      "states": [
+        "ANON",
+        "ANON",
+        "AUTHENTICATED",
+        "AUTHENTICATED",
+        "AUTHENTICATED",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-ROLE-01",
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "severity": "CRITICAL",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id",
+          "item_owner_basket_id",
+          "limit_per_user",
+          "stock"
+        ],
+        "step_inputs": {
+          "1": [
+            "requested_privileged"
+          ],
+          "3": [
+            "target_basket_id"
+          ],
+          "4": [
+            "target_basket_id"
+          ],
+          "5": [
+            "quantity",
+            "target_basket_id"
+          ],
+          "6": [
+            "quantity"
+          ]
+        },
+        "negative_inputs": []
+      },
+      "expected_outcome": "ACCEPT_ALL_STEPS",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "event": "register",
+          "from_state": "ANON",
+          "to_state": "ANON",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 201,
+          "required_inputs": [
+            "requested_privileged"
+          ],
+          "rule_ids": [
+            "JSR-ROLE-01"
+          ]
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 3,
+          "kind": "transition",
+          "transition_id": "T_VIEW_BASKET",
+          "event": "view_basket",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ]
+        },
+        {
+          "step_index": 4,
+          "kind": "transition",
+          "transition_id": "T_VIEW_BASKET",
+          "event": "view_basket",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ]
+        },
+        {
+          "step_index": 5,
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "limit_per_user",
+            "quantity",
+            "stock",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 6,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "dfs_termination": "LIMIT"
+    },
+    {
+      "path_id": "P010",
+      "path_type": "positive",
+      "strategy": "DFS",
+      "strategies": [
+        "DFS"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>T_UPDATE_ITEM>T_UPDATE_ITEM",
+      "goals": [],
+      "transition_ids": [
+        "T_LOGIN",
+        "T_ADD_ITEM",
+        "T_UPDATE_ITEM",
+        "T_UPDATE_ITEM"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "severity": "HIGH",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id",
+          "item_owner_basket_id",
+          "limit_per_user",
+          "stock"
+        ],
+        "step_inputs": {
+          "2": [
+            "quantity",
+            "target_basket_id"
+          ],
+          "3": [
+            "quantity"
+          ],
+          "4": [
+            "quantity"
+          ]
+        },
+        "negative_inputs": []
+      },
+      "expected_outcome": "ACCEPT_ALL_STEPS",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "limit_per_user",
+            "quantity",
+            "stock",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 3,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 4,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "dfs_termination": "LIMIT"
+    },
+    {
+      "path_id": "P011",
+      "path_type": "positive",
+      "strategy": "DFS",
+      "strategies": [
+        "DFS"
+      ],
+      "path_key": "T_LOGIN>T_VIEW_BASKET>T_ADD_ITEM>T_UPDATE_ITEM>T_UPDATE_ITEM",
+      "goals": [],
+      "transition_ids": [
+        "T_LOGIN",
+        "T_VIEW_BASKET",
+        "T_ADD_ITEM",
+        "T_UPDATE_ITEM",
+        "T_UPDATE_ITEM"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED",
+        "AUTHENTICATED",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "severity": "HIGH",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id",
+          "item_owner_basket_id",
+          "limit_per_user",
+          "stock"
+        ],
+        "step_inputs": {
+          "2": [
+            "target_basket_id"
+          ],
+          "3": [
+            "quantity",
+            "target_basket_id"
+          ],
+          "4": [
+            "quantity"
+          ],
+          "5": [
+            "quantity"
+          ]
+        },
+        "negative_inputs": []
+      },
+      "expected_outcome": "ACCEPT_ALL_STEPS",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_VIEW_BASKET",
+          "event": "view_basket",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ]
+        },
+        {
+          "step_index": 3,
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "limit_per_user",
+            "quantity",
+            "stock",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 4,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 5,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "dfs_termination": "LIMIT"
+    },
+    {
+      "path_id": "P012",
+      "path_type": "positive",
+      "strategy": "DFS",
+      "strategies": [
+        "DFS"
+      ],
+      "path_key": "T_LOGIN>T_VIEW_BASKET>T_VIEW_BASKET>T_ADD_ITEM>T_UPDATE_ITEM>T_UPDATE_ITEM",
+      "goals": [],
+      "transition_ids": [
+        "T_LOGIN",
+        "T_VIEW_BASKET",
+        "T_VIEW_BASKET",
+        "T_ADD_ITEM",
+        "T_UPDATE_ITEM",
+        "T_UPDATE_ITEM"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED",
+        "AUTHENTICATED",
+        "AUTHENTICATED",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY",
+        "BASKET_NONEMPTY"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "severity": "HIGH",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id",
+          "item_owner_basket_id",
+          "limit_per_user",
+          "stock"
+        ],
+        "step_inputs": {
+          "2": [
+            "target_basket_id"
+          ],
+          "3": [
+            "target_basket_id"
+          ],
+          "4": [
+            "quantity",
+            "target_basket_id"
+          ],
+          "5": [
+            "quantity"
+          ],
+          "6": [
+            "quantity"
+          ]
+        },
+        "negative_inputs": []
+      },
+      "expected_outcome": "ACCEPT_ALL_STEPS",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_VIEW_BASKET",
+          "event": "view_basket",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ]
+        },
+        {
+          "step_index": 3,
+          "kind": "transition",
+          "transition_id": "T_VIEW_BASKET",
+          "event": "view_basket",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ]
+        },
+        {
+          "step_index": 4,
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "limit_per_user",
+            "quantity",
+            "stock",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 5,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 6,
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id",
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "dfs_termination": "LIMIT"
+    },
+    {
+      "path_id": "N001",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "!NT_REGISTER_PRIVILEGED",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_REGISTER_PRIVILEGED"
+        }
+      ],
+      "transition_ids": [],
+      "states": [
+        "ANON"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-ROLE-01"
+      ],
+      "severity": "CRITICAL",
+      "required_context": {
+        "initial_variables": [],
+        "step_inputs": {},
+        "negative_inputs": [
+          "requested_privileged"
+        ]
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_REGISTER_PRIVILEGED",
+          "base_transition_id": "T_REGISTER",
+          "event": "register",
+          "from_state": "ANON",
+          "to_state": "ANON",
+          "invalid_condition": "requested_privileged == 1",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 201,
+          "required_inputs": [
+            "requested_privileged"
+          ],
+          "rule_ids": [
+            "JSR-ROLE-01"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_REGISTER_PRIVILEGED",
+      "negative_category": "INPUT_VALIDATION_VIOLATION",
+      "negative_categories": [
+        "INPUT_VALIDATION_VIOLATION",
+        "GUARD_VIOLATION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [
+          "T_REGISTER"
+        ],
+        "positive_transitions_same_event": [
+          "T_REGISTER"
+        ],
+        "allowed_source_states_for_event": [
+          "ANON"
+        ],
+        "condition_variables": {
+          "requested_privileged": "request"
+        },
+        "http_status": 201
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_REGISTER",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 201,
+        "http_status_source": "efsm_model.negative_transitions[NT_REGISTER_PRIVILEGED].expected.http_status",
+        "reason": "'register' from ANON must be rejected: requested_privileged == 1",
+        "violated_condition": "requested_privileged == 1",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "INSERT user với role do SERVER gán = 'customer'"
+        ]
+      },
+      "expected_state_unchanged": null,
+      "expected_data_unchanged": null
+    },
+    {
+      "path_id": "N002",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "T_LOGIN>!NT_ADD_FOREIGN_BASKET",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_ADD_FOREIGN_BASKET"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "severity": "HIGH",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id"
+        ],
+        "step_inputs": {},
+        "negative_inputs": [
+          "target_basket_id"
+        ]
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_ADD_FOREIGN_BASKET",
+          "base_transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "invalid_condition": "target_basket_id != actor_basket_id",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 401,
+          "required_inputs": [
+            "actor_basket_id",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_ADD_FOREIGN_BASKET",
+      "negative_category": "GUARD_VIOLATION",
+      "negative_categories": [
+        "GUARD_VIOLATION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [
+          "T_ADD_ITEM"
+        ],
+        "positive_transitions_same_event": [
+          "T_ADD_ITEM"
+        ],
+        "allowed_source_states_for_event": [
+          "AUTHENTICATED"
+        ],
+        "condition_variables": {
+          "actor_basket_id": "session",
+          "target_basket_id": "request"
+        },
+        "http_status": 401
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_ADD_ITEM",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 401,
+        "http_status_source": "efsm_model.negative_transitions[NT_ADD_FOREIGN_BASKET].expected.http_status",
+        "reason": "'add_item' from AUTHENTICATED must be rejected: target_basket_id != actor_basket_id",
+        "violated_condition": "target_basket_id != actor_basket_id",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "INSERT basket_item vào giỏ của actor"
+        ]
+      },
+      "expected_state_unchanged": true,
+      "expected_data_unchanged": null
+    },
+    {
+      "path_id": "N003",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>!NT_NEGATIVE_QTY",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_NEGATIVE_QTY"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN",
+        "T_ADD_ITEM"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED",
+        "BASKET_NONEMPTY"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-QTY-01"
+      ],
+      "severity": "HIGH",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id",
+          "limit_per_user",
+          "stock"
+        ],
+        "step_inputs": {
+          "2": [
+            "quantity",
+            "target_basket_id"
+          ]
+        },
+        "negative_inputs": [
+          "quantity"
+        ]
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "limit_per_user",
+            "quantity",
+            "stock",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 3,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_NEGATIVE_QTY",
+          "base_transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "invalid_condition": "quantity <= 0",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 422,
+          "required_inputs": [
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-QTY-01"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_NEGATIVE_QTY",
+      "negative_category": "INPUT_VALIDATION_VIOLATION",
+      "negative_categories": [
+        "INPUT_VALIDATION_VIOLATION",
+        "GUARD_VIOLATION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [
+          "T_UPDATE_ITEM"
+        ],
+        "positive_transitions_same_event": [
+          "T_UPDATE_ITEM"
+        ],
+        "allowed_source_states_for_event": [
+          "BASKET_NONEMPTY"
+        ],
+        "condition_variables": {
+          "quantity": "request"
+        },
+        "http_status": 422
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_UPDATE_ITEM",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 422,
+        "http_status_source": "efsm_model.negative_transitions[NT_NEGATIVE_QTY].expected.http_status",
+        "reason": "'update_item' from BASKET_NONEMPTY must be rejected: quantity <= 0",
+        "violated_condition": "quantity <= 0",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "UPDATE basket_item.quantity"
+        ]
+      },
+      "expected_state_unchanged": true,
+      "expected_data_unchanged": null
+    },
+    {
+      "path_id": "N004",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "T_LOGIN>!NT_VIEW_FOREIGN_BASKET",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_VIEW_FOREIGN_BASKET"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "severity": "HIGH",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id"
+        ],
+        "step_inputs": {},
+        "negative_inputs": [
+          "target_basket_id"
+        ]
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_VIEW_FOREIGN_BASKET",
+          "base_transition_id": "T_VIEW_BASKET",
+          "event": "view_basket",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "invalid_condition": "target_basket_id != actor_basket_id",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 401,
+          "required_inputs": [
+            "actor_basket_id",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_VIEW_FOREIGN_BASKET",
+      "negative_category": "GUARD_VIOLATION",
+      "negative_categories": [
+        "GUARD_VIOLATION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [
+          "T_VIEW_BASKET"
+        ],
+        "positive_transitions_same_event": [
+          "T_VIEW_BASKET"
+        ],
+        "allowed_source_states_for_event": [
+          "AUTHENTICATED"
+        ],
+        "condition_variables": {
+          "actor_basket_id": "session",
+          "target_basket_id": "request"
+        },
+        "http_status": 401
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_VIEW_BASKET",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 401,
+        "http_status_source": "efsm_model.negative_transitions[NT_VIEW_FOREIGN_BASKET].expected.http_status",
+        "reason": "'view_basket' from AUTHENTICATED must be rejected: target_basket_id != actor_basket_id",
+        "violated_condition": "target_basket_id != actor_basket_id",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "SELECT giỏ của actor"
+        ]
+      },
+      "expected_state_unchanged": null,
+      "expected_data_unchanged": null
+    }
+  ]
+}

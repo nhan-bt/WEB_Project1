@@ -1,0 +1,57 @@
+{
+  "targeted_challenges": 4,
+  "rows": [
+    {
+      "challenge": "Admin Registration",
+      "test_case_id": "N001",
+      "verdict": "FAIL",
+      "fault_detected": true,
+      "ground_truth_vulnerable": true,
+      "solved_flag": true
+    },
+    {
+      "challenge": "Manipulate Basket",
+      "test_case_id": "N002",
+      "verdict": "PASS",
+      "fault_detected": false,
+      "ground_truth_vulnerable": false,
+      "solved_flag": false
+    },
+    {
+      "challenge": "Payback Time",
+      "test_case_id": "N003",
+      "verdict": "FAIL",
+      "fault_detected": true,
+      "ground_truth_vulnerable": true,
+      "solved_flag": false
+    },
+    {
+      "challenge": "View Basket",
+      "test_case_id": "N004",
+      "verdict": "FAIL",
+      "fault_detected": true,
+      "ground_truth_vulnerable": true,
+      "solved_flag": true
+    }
+  ],
+  "metrics_vs_ground_truth": {
+    "n": 4,
+    "tp": 3,
+    "fp": 0,
+    "fn": 0,
+    "tn": 1,
+    "recall": 1.0,
+    "precision": 1.0,
+    "f1": 1.0
+  },
+  "metrics_vs_solved_flag": {
+    "n": 4,
+    "tp": 2,
+    "fp": 1,
+    "fn": 0,
+    "tn": 1,
+    "recall": 1.0,
+    "precision": 0.6666666666666666,
+    "f1": 0.8
+  }
+}

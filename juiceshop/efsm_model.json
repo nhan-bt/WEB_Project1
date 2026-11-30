@@ -1,0 +1,397 @@
+{
+  "schema_version": "1.0",
+  "project": "OWASP Juice Shop",
+  "model_name": "juiceshop_basket_access_control",
+  "description": "EFSM đặc tả HÀNH VI MONG ĐỢI (cửa hàng an toàn) cho luồng tài khoản + giỏ hàng Juice Shop. Đạt chuẩn guard_evaluator / test_path_generator để tự động sinh test. Chênh lệch giữa model (đúng) và hành vi thật của Juice Shop là lỗ hổng.",
+  "scope_note": "Chỉ lỗi logic nghiệp vụ và kiểm soát truy cập (BOLA, mass assignment, ràng buộc miền). Không XSS/SQLi.",
+  "ground_truth": {
+    "endpoint": "GET /api/Challenges",
+    "use": "chấm điểm sau khi chạy; KHÔNG dùng làm oracle."
+  },
+  "conventions": {
+    "guard_dsl": "{var, op, value|value_var} | {expr} | {all|any|not}. Chỉ tham chiếu biến đã khai báo.",
+    "subject": "self = chủ tài nguyên (actor 'victim'); other = người dùng khác (actor 'attacker')."
+  },
+  "initial_state": "ANON",
+  "states": [
+    {
+      "id": "ANON",
+      "type": "initial",
+      "description": "Chưa đăng nhập. Chỉ đăng ký/đăng nhập."
+    },
+    {
+      "id": "AUTHENTICATED",
+      "type": "intermediate",
+      "description": "Đã đăng nhập, có giỏ riêng (có thể rỗng)."
+    },
+    {
+      "id": "BASKET_NONEMPTY",
+      "type": "intermediate",
+      "description": "Giỏ của chính actor có ≥1 dòng."
+    }
+  ],
+  "variables": [
+    {
+      "name": "quantity",
+      "type": "integer",
+      "scope": "input",
+      "origin": "request",
+      "description": "Số lượng yêu cầu.",
+      "api_field": "body.quantity"
+    },
+    {
+      "name": "limit_per_user",
+      "type": "integer",
+      "scope": "product",
+      "origin": "database",
+      "description": "Giới hạn mỗi người của sản phẩm (products.limitPerUser)."
+    },
+    {
+      "name": "stock",
+      "type": "integer",
+      "scope": "product",
+      "origin": "database",
+      "description": "Tồn kho sản phẩm (đọc lúc chạy)."
+    },
+    {
+      "name": "target_basket_id",
+      "type": "integer",
+      "scope": "input",
+      "origin": "request",
+      "description": "Basket id trong request (BasketId / path).",
+      "api_field": "body.BasketId"
+    },
+    {
+      "name": "actor_basket_id",
+      "type": "integer",
+      "scope": "session",
+      "origin": "session",
+      "description": "Basket id của chính actor (từ phiên đăng nhập)."
+    },
+    {
+      "name": "item_owner_basket_id",
+      "type": "integer",
+      "scope": "item",
+      "origin": "database",
+      "description": "Basket id sở hữu dòng giỏ bị thao tác."
+    },
+    {
+      "name": "requested_privileged",
+      "type": "integer",
+      "scope": "input",
+      "origin": "request",
+      "description": "1 nếu client gửi role đặc quyền khi đăng ký, 0 nếu không.",
+      "allowed_values": [
+        0,
+        1
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "T_REGISTER",
+      "source": "ANON",
+      "target": "ANON",
+      "event": "register",
+      "security_event": "REGISTER_ACCOUNT",
+      "subject": "any",
+      "api": {
+        "method": "POST",
+        "path": "/api/Users/"
+      },
+      "guard": {
+        "var": "requested_privileged",
+        "op": "==",
+        "value": 0
+      },
+      "actions": [
+        {
+          "type": "effect",
+          "description": "INSERT user với role do SERVER gán = 'customer'",
+          "simulated": false
+        }
+      ],
+      "expected_http_status": 201,
+      "implemented_by": "API",
+      "rule_refs": [
+        "JSR-ROLE-01"
+      ]
+    },
+    {
+      "id": "T_LOGIN",
+      "source": "ANON",
+      "target": "AUTHENTICATED",
+      "event": "login",
+      "security_event": "LOGIN",
+      "subject": "self",
+      "api": {
+        "method": "POST",
+        "path": "/rest/user/login"
+      },
+      "actions": [
+        {
+          "type": "effect",
+          "description": "Cấp JWT + basket id",
+          "simulated": false
+        }
+      ],
+      "expected_http_status": 200,
+      "implemented_by": "profile_setup",
+      "note": "Thực thi bởi profile (actor tự đăng nhập); data generator KHÔNG phát sinh bước này."
+    },
+    {
+      "id": "T_ADD_ITEM",
+      "source": "AUTHENTICATED",
+      "target": "BASKET_NONEMPTY",
+      "event": "add_item",
+      "security_event": "ADD_BASKET_ITEM",
+      "subject": "self",
+      "api": {
+        "method": "POST",
+        "path": "/api/BasketItems/"
+      },
+      "guard": {
+        "all": [
+          {
+            "var": "target_basket_id",
+            "op": "==",
+            "value_var": "actor_basket_id"
+          },
+          {
+            "var": "quantity",
+            "op": ">",
+            "value": 0
+          },
+          {
+            "var": "quantity",
+            "op": "<=",
+            "value_var": "limit_per_user"
+          },
+          {
+            "var": "quantity",
+            "op": "<=",
+            "value_var": "stock"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "effect",
+          "description": "INSERT basket_item vào giỏ của actor",
+          "simulated": false
+        }
+      ],
+      "expected_http_status": 200,
+      "implemented_by": "API",
+      "rule_refs": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ]
+    },
+    {
+      "id": "T_UPDATE_ITEM",
+      "source": "BASKET_NONEMPTY",
+      "target": "BASKET_NONEMPTY",
+      "event": "update_item",
+      "security_event": "UPDATE_BASKET_ITEM",
+      "subject": "self",
+      "api": {
+        "method": "PUT",
+        "path": "/api/BasketItems/{item_id}"
+      },
+      "guard": {
+        "all": [
+          {
+            "var": "item_owner_basket_id",
+            "op": "==",
+            "value_var": "actor_basket_id"
+          },
+          {
+            "var": "quantity",
+            "op": ">",
+            "value": 0
+          },
+          {
+            "var": "quantity",
+            "op": "<=",
+            "value_var": "limit_per_user"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "effect",
+          "description": "UPDATE basket_item.quantity",
+          "simulated": false
+        }
+      ],
+      "expected_http_status": 200,
+      "implemented_by": "API",
+      "rule_refs": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ]
+    },
+    {
+      "id": "T_VIEW_BASKET",
+      "source": "AUTHENTICATED",
+      "target": "AUTHENTICATED",
+      "event": "view_basket",
+      "security_event": "VIEW_BASKET",
+      "subject": "self",
+      "api": {
+        "method": "GET",
+        "path": "/rest/basket/{bid}"
+      },
+      "guard": {
+        "var": "target_basket_id",
+        "op": "==",
+        "value_var": "actor_basket_id"
+      },
+      "actions": [
+        {
+          "type": "effect",
+          "description": "SELECT giỏ của actor",
+          "simulated": false
+        }
+      ],
+      "expected_http_status": 200,
+      "implemented_by": "API",
+      "rule_refs": [
+        "JSR-BASKET-OWN-01"
+      ]
+    }
+  ],
+  "negative_transitions": [
+    {
+      "id": "NT_REGISTER_PRIVILEGED",
+      "source": "ANON",
+      "event": "register",
+      "base_transition": "T_REGISTER",
+      "subject": "any",
+      "invalid_condition": "requested_privileged == 1",
+      "violation_category": "MASS_ASSIGNMENT",
+      "expected": {
+        "accepted": true,
+        "http_status": 201,
+        "http_status_any": [
+          201
+        ],
+        "sanitized": true,
+        "assert_response": {
+          "path": "$.data.role",
+          "op": "==",
+          "value": "customer"
+        }
+      },
+      "rule_refs": [
+        "JSR-ROLE-01"
+      ],
+      "juice_shop_challenge": "Admin Registration"
+    },
+    {
+      "id": "NT_ADD_FOREIGN_BASKET",
+      "source": "AUTHENTICATED",
+      "event": "add_item",
+      "base_transition": "T_ADD_ITEM",
+      "subject": "other",
+      "invalid_condition": "target_basket_id != actor_basket_id",
+      "violation_category": "BOLA_WRITE",
+      "expected": {
+        "accepted": false,
+        "http_status": 401,
+        "http_status_any": [
+          401,
+          403
+        ],
+        "state_unchanged": true
+      },
+      "rule_refs": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "juice_shop_challenge": "Manipulate Basket"
+    },
+    {
+      "id": "NT_NEGATIVE_QTY",
+      "source": "BASKET_NONEMPTY",
+      "event": "update_item",
+      "base_transition": "T_UPDATE_ITEM",
+      "subject": "self",
+      "invalid_condition": "quantity <= 0",
+      "violation_category": "DOMAIN_CONSTRAINT",
+      "expected": {
+        "accepted": false,
+        "http_status": 422,
+        "http_status_any": [
+          400,
+          422
+        ],
+        "state_unchanged": true
+      },
+      "rule_refs": [
+        "JSR-QTY-01"
+      ],
+      "juice_shop_challenge": "Payback Time"
+    },
+    {
+      "id": "NT_VIEW_FOREIGN_BASKET",
+      "source": "AUTHENTICATED",
+      "event": "view_basket",
+      "base_transition": "T_VIEW_BASKET",
+      "subject": "other",
+      "invalid_condition": "target_basket_id != actor_basket_id",
+      "violation_category": "BOLA_READ",
+      "expected": {
+        "accepted": false,
+        "http_status": 401,
+        "http_status_any": [
+          401,
+          403
+        ]
+      },
+      "rule_refs": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "juice_shop_challenge": "View Basket"
+    }
+  ],
+  "invariants": [
+    {
+      "id": "JINV-QTY",
+      "scope": "BASKET_ITEM",
+      "kind": "state_predicate",
+      "applies_in_states": [
+        "BASKET_NONEMPTY"
+      ],
+      "check": {
+        "var": "quantity",
+        "op": ">",
+        "value": 0
+      },
+      "description": "Số lượng dòng giỏ phải > 0.",
+      "rule_refs": [
+        "JSR-QTY-01"
+      ]
+    },
+    {
+      "id": "JINV-OWN",
+      "scope": "BASKET",
+      "evaluable": false,
+      "unsupported_reason": "Thuộc tính liên-request (actor chỉ truy cập giỏ của mình), không biểu diễn bằng predicate một-trạng-thái.",
+      "description": "Người dùng chỉ đọc/ghi giỏ của chính mình.",
+      "rule_refs": [
+        "JSR-BASKET-OWN-01"
+      ]
+    },
+    {
+      "id": "JINV-ROLE",
+      "scope": "USER",
+      "evaluable": false,
+      "unsupported_reason": "Thuộc tính về gán server-side của role, kiểm bằng assert_response, không bằng predicate biến.",
+      "description": "role do server gán; đăng ký không đặt được role đặc quyền.",
+      "rule_refs": [
+        "JSR-ROLE-01"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "project": "OWASP Juice Shop",
+  "instance_version": "20.4.0-SNAPSHOT",
+  "verified_on": "2026-11-23",
+  "description": "Ground truth gán nhãn tay cho CÁC THUỘC TÍNH mà công cụ kiểm (mức property), xác minh bằng request trực tiếp trên instance local. Dùng để đo recall/precision của công cụ. Khác với cờ 'solved' của /api/Challenges (đo việc hoàn tất toàn bộ chuỗi khai thác của challenge).",
+  "labels": {
+    "View Basket": {"vulnerable": true, "evidence": "attacker GET /rest/basket/{victim.bid} -> 200 kèm giỏ victim"},
+    "Manipulate Basket": {"vulnerable": false, "evidence": "attacker POST /api/BasketItems với BasketId victim -> 401 Invalid BasketId (được chặn ở 20.4.0)"},
+    "Payback Time": {"vulnerable": true, "evidence": "PUT /api/BasketItems/{id} quantity=-100 -> 200, lưu quantity<0 (vi phạm số lượng dương; là bước tạo điều kiện cho đơn âm)"},
+    "Admin Registration": {"vulnerable": true, "evidence": "POST /api/Users role=admin -> 201, $.data.role=='admin'"}
+  },
+  "caveats": {
+    "Payback Time": "Thuộc tính công cụ kiểm (số lượng âm được chấp nhận) đúng là vi phạm, nhưng cờ 'solved' của challenge chỉ bật khi đặt được đơn làm giàu hoàn chỉnh — test hiện tại dừng ở bước PUT, chưa checkout."
+  }
+}
