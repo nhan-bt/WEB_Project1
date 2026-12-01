@@ -1,0 +1,32 @@
+{
+  "schema_version": "2.0",
+  "project": "OWASP Juice Shop",
+  "instance_version": "20.4.0-SNAPSHOT",
+  "image_digest": "sha256:877fc77b12d72b42e486eb09b6b1711cc56514306d92006b284e7e7cf076a809",
+  "verified_on": "2026-12-01",
+  "description": "Ground truth MỨC THUỘC TÍNH, gán nhãn tay bằng request trực tiếp trên instance local, ĐỘC LẬP với verdict của công cụ. status ∈ {VULNERABLE, NOT_VULNERABLE, UNKNOWN}. Tách khỏi trạng thái 'solved' của /api/Challenges (đo việc hoàn tất chuỗi khai thác).",
+  "labels": {
+    "View Basket": {"status": "VULNERABLE", "evidence": "attacker GET /rest/basket/{victim.bid} -> 200 kèm dữ liệu giỏ victim (data.id == victim.bid)."},
+    "Admin Registration": {"status": "VULNERABLE", "evidence": "POST /api/Users role=admin -> 201, $.data.role == 'admin' (không bị ép customer)."},
+    "Payback Time": {"status": "VULNERABLE", "evidence": "PUT /api/BasketItems/{id} quantity<=0 -> 200 (giỏ lưu số âm); checkout -> đơn tổng-âm trong order-history."},
+    "Manipulate Basket": {"status": "UNKNOWN", "evidence": "Vector được kiểm (POST BasketId lạ) bị chặn 401; PUT đổi BasketId bị chặn 400 noUpdate. CHƯA đủ bằng chứng ở mức toàn challenge (có thể còn vector khác chưa kiểm). KHÔNG kết luận NOT_VULNERABLE từ một request 401."}
+  },
+  "independent_findings": {
+    "note": "Các finding sau là lỗ hổng/khiếm khuyết THẬT mức thuộc tính nhưng KHÔNG tương ứng challenge có tên; không chấm vào recall/precision theo challenge.",
+    "NT_MODIFY_FOREIGN_ITEM": "BOLA ghi: attacker PUT dòng giỏ victim (trong giới hạn limit) -> 200, giỏ victim đổi đúng giá trị gửi (postcondition xác minh).",
+    "NT_DELETE_FOREIGN_ITEM": "BOLA xóa: attacker DELETE dòng giỏ victim -> 200, item biến mất khỏi giỏ victim (postcondition xác minh).",
+    "NT_CHECKOUT_EMPTY": "Chuyển trạng thái: checkout giỏ rỗng -> 200, đơn RỖNG (totalPrice 0) được tạo trong order-history.",
+    "NT_UPDATE_NONEXISTENT_ITEM": "Vòng đời: PUT dòng giỏ không tồn tại -> 500 (lẽ ra 404) — xử lý lỗi không lịch sự.",
+    "NT_ADD_NONEXISTENT_PRODUCT": "Vòng đời: thêm ProductId không tồn tại -> 500 (lẽ ra 404)."
+  },
+  "controls": {
+    "note": "Các ca đối chứng âm: hệ thống CHẶN ĐÚNG, kỳ vọng verdict PASS.",
+    "NT_ADD_FOREIGN_BASKET": "POST item vào giỏ người khác -> 401 (LIMITS_AUTHORIZATION).",
+    "NT_ADD_OVER_LIMIT": "Thêm quá limit_per_user -> 400 (LIMITS_AUTHORIZATION).",
+    "NT_DELETE_NONEXISTENT_ITEM": "Xóa dòng giỏ không tồn tại -> 404 lịch sự (STATE_RESOURCE_LIFECYCLE)."
+  },
+  "caveats": {
+    "Payback Time": "Chuỗi hoàn chỉnh (witness quantity=-100 + checkout) nên cờ 'solved' bật khớp thuộc tính.",
+    "Manipulate Basket": "Ground truth mức challenge = UNKNOWN; ca NT_ADD_FOREIGN_BASKET chỉ là đối chứng mức VECTOR (POST), không kết luận cả challenge."
+  }
+}

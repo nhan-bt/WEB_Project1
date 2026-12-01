@@ -1,0 +1,3112 @@
+{
+  "schema_version": "1.0",
+  "validator": "Generalized Result Validator",
+  "scope": "đối chiếu steps[].expected + precondition/postcondition (observed_state) với kết quả đã ghi; chỉ đọc JSON.",
+  "source": {
+    "test_cases": "juiceshop/generate_cases.py (Guard Evaluator + Test Path Generator + guard solver)",
+    "project": "OWASP Juice Shop",
+    "hashes": {
+      "test_cases": "6a3fd710b51c9c364b140abf97c0f581d3e738526b812a3d76743020a9b6736b",
+      "test_execution_results": "6936262c15f9a23322c5586fa84656587407c42b41406baa06eef868e56bfb4c"
+    }
+  },
+  "summary": {
+    "total": 37,
+    "by_verdict": {
+      "FAIL": 8,
+      "PASS": 29
+    },
+    "negatives": 11,
+    "controls": 3,
+    "controls_passed": 3,
+    "faults_detected": 8,
+    "by_fault_group": {
+      "LIMITS_AUTHORIZATION": {
+        "total": 7,
+        "FAIL": 5,
+        "PASS": 2,
+        "INCONCLUSIVE": 0,
+        "controls": 2
+      },
+      "STATE_RESOURCE_LIFECYCLE": {
+        "total": 4,
+        "FAIL": 3,
+        "PASS": 1,
+        "INCONCLUSIVE": 0,
+        "controls": 1
+      }
+    },
+    "by_severity": {
+      "CRITICAL": 1,
+      "HIGH": 4,
+      "LOW": 3
+    },
+    "faults": [
+      {
+        "test_case_id": "N001",
+        "challenge": "Admin Registration",
+        "negative_transition_id": "NT_REGISTER_PRIVILEGED",
+        "fault_group": "LIMITS_AUTHORIZATION",
+        "violation": "MASS_ASSIGNMENT_VIOLATION",
+        "severity": "CRITICAL",
+        "confidence": "HIGH",
+        "security_rule_ids": [
+          "JSR-ROLE-01"
+        ]
+      },
+      {
+        "test_case_id": "N002",
+        "challenge": "View Basket",
+        "negative_transition_id": "NT_VIEW_FOREIGN_BASKET",
+        "fault_group": "LIMITS_AUTHORIZATION",
+        "violation": null,
+        "severity": "HIGH",
+        "confidence": "HIGH",
+        "security_rule_ids": [
+          "JSR-BASKET-OWN-01"
+        ]
+      },
+      {
+        "test_case_id": "N004",
+        "challenge": null,
+        "negative_transition_id": "NT_MODIFY_FOREIGN_ITEM",
+        "fault_group": "LIMITS_AUTHORIZATION",
+        "violation": null,
+        "severity": "HIGH",
+        "confidence": "HIGH",
+        "security_rule_ids": [
+          "JSR-BASKET-OWN-01",
+          "JSR-QTY-01"
+        ]
+      },
+      {
+        "test_case_id": "N005",
+        "challenge": null,
+        "negative_transition_id": "NT_DELETE_FOREIGN_ITEM",
+        "fault_group": "LIMITS_AUTHORIZATION",
+        "violation": null,
+        "severity": "HIGH",
+        "confidence": "HIGH",
+        "security_rule_ids": [
+          "JSR-BASKET-OWN-01",
+          "JSR-QTY-01"
+        ]
+      },
+      {
+        "test_case_id": "N006",
+        "challenge": "Payback Time",
+        "negative_transition_id": "NT_NEGATIVE_QTY",
+        "fault_group": "LIMITS_AUTHORIZATION",
+        "violation": null,
+        "severity": "HIGH",
+        "confidence": "HIGH",
+        "security_rule_ids": [
+          "JSR-BASKET-OWN-01",
+          "JSR-QTY-01"
+        ]
+      },
+      {
+        "test_case_id": "N008",
+        "challenge": null,
+        "negative_transition_id": "NT_CHECKOUT_EMPTY",
+        "fault_group": "STATE_RESOURCE_LIFECYCLE",
+        "violation": null,
+        "severity": "LOW",
+        "confidence": "HIGH",
+        "security_rule_ids": [
+          "JSR-CHECKOUT-01"
+        ]
+      },
+      {
+        "test_case_id": "N009",
+        "challenge": null,
+        "negative_transition_id": "NT_UPDATE_NONEXISTENT_ITEM",
+        "fault_group": "STATE_RESOURCE_LIFECYCLE",
+        "violation": "IMPROPER_ERROR_HANDLING",
+        "severity": "LOW",
+        "confidence": "MEDIUM",
+        "security_rule_ids": [
+          "JSR-LIFECYCLE-01"
+        ]
+      },
+      {
+        "test_case_id": "N010",
+        "challenge": null,
+        "negative_transition_id": "NT_ADD_NONEXISTENT_PRODUCT",
+        "fault_group": "STATE_RESOURCE_LIFECYCLE",
+        "violation": "IMPROPER_ERROR_HANDLING",
+        "severity": "LOW",
+        "confidence": "MEDIUM",
+        "security_rule_ids": [
+          "JSR-LIFECYCLE-01"
+        ]
+      }
+    ]
+  },
+  "results": [
+    {
+      "test_case_id": "N001",
+      "type": "NEGATIVE",
+      "juice_shop_challenge": "Admin Registration",
+      "security_rule_ids": [
+        "JSR-ROLE-01"
+      ],
+      "negative_transition_id": "NT_REGISTER_PRIVILEGED",
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "is_control": false,
+      "verdict": "FAIL",
+      "confidence": "HIGH",
+      "severity": "CRITICAL",
+      "category": "MASS_ASSIGNMENT_VIOLATION",
+      "fault_detected": true,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "NT_REGISTER_PRIVILEGED",
+          "outcome_expected": "ACCEPT_BUT_SANITIZED",
+          "security_rule_ids": [
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 1,
+          "transition_id": "NT_REGISTER_PRIVILEGED",
+          "outcome_expected": "ACCEPT_BUT_SANITIZED",
+          "security_rule_ids": [
+            "JSR-ROLE-01"
+          ],
+          "check": "response_body",
+          "op": "==",
+          "path": "$.data.role",
+          "expected": "customer",
+          "status": "FAIL",
+          "category": null,
+          "actual": "admin",
+          "evidence": "$.data.role = 'admin' == 'customer' ⇒ False"
+        }
+      ]
+    },
+    {
+      "test_case_id": "N002",
+      "type": "NEGATIVE",
+      "juice_shop_challenge": "View Basket",
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "negative_transition_id": "NT_VIEW_FOREIGN_BASKET",
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "is_control": false,
+      "verdict": "FAIL",
+      "confidence": "HIGH",
+      "severity": "HIGH",
+      "category": null,
+      "fault_detected": true,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "NT_VIEW_FOREIGN_BASKET",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            401,
+            403
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 1,
+          "transition_id": "NT_VIEW_FOREIGN_BASKET",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ],
+          "check": "response_body",
+          "op": "==",
+          "path": "$.data.id",
+          "expected": 8,
+          "status": "PASS",
+          "category": null,
+          "actual": 8,
+          "evidence": "$.data.id = 8 == 8 ⇒ True"
+        }
+      ]
+    },
+    {
+      "test_case_id": "N003",
+      "type": "NEGATIVE",
+      "juice_shop_challenge": "Manipulate Basket",
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "negative_transition_id": "NT_ADD_FOREIGN_BASKET",
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "is_control": true,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "NT_ADD_FOREIGN_BASKET",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            401,
+            403
+          ],
+          "actual": 401,
+          "actual_class": "4xx"
+        },
+        {
+          "step_no": 1,
+          "transition_id": "NT_ADD_FOREIGN_BASKET",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ],
+          "check": "postcondition[victim_basket]",
+          "op": "absent",
+          "path": "$.Products[*]",
+          "status": "PASS",
+          "category": null,
+          "actual": "0 khớp",
+          "evidence": "$.Products[*]: 0 phần tử khớp ⇒ absent=True"
+        }
+      ]
+    },
+    {
+      "test_case_id": "N004",
+      "type": "NEGATIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": "NT_MODIFY_FOREIGN_ITEM",
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "is_control": false,
+      "verdict": "FAIL",
+      "confidence": "HIGH",
+      "severity": "HIGH",
+      "category": null,
+      "fault_detected": true,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "NT_MODIFY_FOREIGN_ITEM",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            401,
+            403
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "NT_MODIFY_FOREIGN_ITEM",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "postcondition[victim_basket]",
+          "op": "==",
+          "path": "$.Products[?(@.id == 1)].BasketItem.quantity",
+          "expected": 3,
+          "status": "PASS",
+          "category": null,
+          "actual": 3,
+          "evidence": "$.Products[?(@.id == 1)].BasketItem.quantity = 3 == 3 ⇒ True"
+        }
+      ]
+    },
+    {
+      "test_case_id": "N005",
+      "type": "NEGATIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": "NT_DELETE_FOREIGN_ITEM",
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "is_control": false,
+      "verdict": "FAIL",
+      "confidence": "HIGH",
+      "severity": "HIGH",
+      "category": null,
+      "fault_detected": true,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "NT_DELETE_FOREIGN_ITEM",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            401,
+            403
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "NT_DELETE_FOREIGN_ITEM",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "postcondition[victim_basket]",
+          "op": "absent",
+          "path": "$.Products[?(@.id == 1)]",
+          "status": "PASS",
+          "category": null,
+          "actual": "0 khớp",
+          "evidence": "$.Products[?(@.id == 1)]: 0 phần tử khớp ⇒ absent=True"
+        }
+      ]
+    },
+    {
+      "test_case_id": "N006",
+      "type": "NEGATIVE",
+      "juice_shop_challenge": "Payback Time",
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": "NT_NEGATIVE_QTY",
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "is_control": false,
+      "verdict": "FAIL",
+      "confidence": "HIGH",
+      "severity": "HIGH",
+      "category": null,
+      "fault_detected": true,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "NT_NEGATIVE_QTY",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            400,
+            422
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "NT_NEGATIVE_QTY",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "postcondition[victim_basket]",
+          "op": "<",
+          "path": "$.Products[?(@.id == 1)].BasketItem.quantity",
+          "expected": 0,
+          "status": "PASS",
+          "category": null,
+          "actual": -100,
+          "evidence": "$.Products[?(@.id == 1)].BasketItem.quantity = -100 < 0 ⇒ True"
+        }
+      ]
+    },
+    {
+      "test_case_id": "N007",
+      "type": "NEGATIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-QTY-02"
+      ],
+      "negative_transition_id": "NT_ADD_OVER_LIMIT",
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "is_control": true,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "NT_ADD_OVER_LIMIT",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-QTY-02"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            400,
+            422
+          ],
+          "actual": 400,
+          "actual_class": "4xx"
+        },
+        {
+          "step_no": 1,
+          "transition_id": "NT_ADD_OVER_LIMIT",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-QTY-02"
+          ],
+          "check": "postcondition[victim_basket]",
+          "op": "absent",
+          "path": "$.Products[*]",
+          "status": "PASS",
+          "category": null,
+          "actual": "0 khớp",
+          "evidence": "$.Products[*]: 0 phần tử khớp ⇒ absent=True"
+        }
+      ]
+    },
+    {
+      "test_case_id": "N008",
+      "type": "NEGATIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-CHECKOUT-01"
+      ],
+      "negative_transition_id": "NT_CHECKOUT_EMPTY",
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "is_control": false,
+      "verdict": "FAIL",
+      "confidence": "HIGH",
+      "severity": "LOW",
+      "category": null,
+      "fault_detected": true,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "NT_CHECKOUT_EMPTY",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-CHECKOUT-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            400,
+            422
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 1,
+          "transition_id": "NT_CHECKOUT_EMPTY",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-CHECKOUT-01"
+          ],
+          "check": "postcondition[victim_orders]",
+          "op": "present",
+          "path": "$",
+          "status": "PASS",
+          "category": null,
+          "actual": "1 khớp",
+          "evidence": "$: 1 phần tử khớp ⇒ present=True"
+        },
+        {
+          "step_no": 1,
+          "transition_id": "NT_CHECKOUT_EMPTY",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-CHECKOUT-01"
+          ],
+          "check": "precondition[victim_basket]",
+          "op": "absent",
+          "path": "$.Products[*]",
+          "status": "PASS",
+          "category": null,
+          "actual": "0 khớp",
+          "evidence": "$.Products[*]: 0 phần tử khớp ⇒ absent=True"
+        }
+      ]
+    },
+    {
+      "test_case_id": "N009",
+      "type": "NEGATIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "negative_transition_id": "NT_UPDATE_NONEXISTENT_ITEM",
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "is_control": false,
+      "verdict": "FAIL",
+      "confidence": "MEDIUM",
+      "severity": "LOW",
+      "category": "IMPROPER_ERROR_HANDLING",
+      "fault_detected": true,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "NT_UPDATE_NONEXISTENT_ITEM",
+          "outcome_expected": "REJECT_GRACEFUL",
+          "security_rule_ids": [
+            "JSR-LIFECYCLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            404
+          ],
+          "actual": 500,
+          "actual_class": "5xx"
+        },
+        {
+          "step_no": 1,
+          "transition_id": "NT_UPDATE_NONEXISTENT_ITEM",
+          "outcome_expected": "REJECT_GRACEFUL",
+          "security_rule_ids": [
+            "JSR-LIFECYCLE-01"
+          ],
+          "check": "postcondition[victim_basket]",
+          "op": "absent",
+          "path": "$.Products[*]",
+          "status": "PASS",
+          "category": null,
+          "actual": "0 khớp",
+          "evidence": "$.Products[*]: 0 phần tử khớp ⇒ absent=True"
+        }
+      ]
+    },
+    {
+      "test_case_id": "N010",
+      "type": "NEGATIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "negative_transition_id": "NT_ADD_NONEXISTENT_PRODUCT",
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "is_control": false,
+      "verdict": "FAIL",
+      "confidence": "MEDIUM",
+      "severity": "LOW",
+      "category": "IMPROPER_ERROR_HANDLING",
+      "fault_detected": true,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "NT_ADD_NONEXISTENT_PRODUCT",
+          "outcome_expected": "REJECT_GRACEFUL",
+          "security_rule_ids": [
+            "JSR-LIFECYCLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            404
+          ],
+          "actual": 500,
+          "actual_class": "5xx"
+        },
+        {
+          "step_no": 1,
+          "transition_id": "NT_ADD_NONEXISTENT_PRODUCT",
+          "outcome_expected": "REJECT_GRACEFUL",
+          "security_rule_ids": [
+            "JSR-LIFECYCLE-01"
+          ],
+          "check": "postcondition[victim_basket]",
+          "op": "absent",
+          "path": "$.Products[*]",
+          "status": "PASS",
+          "category": null,
+          "actual": "0 khớp",
+          "evidence": "$.Products[*]: 0 phần tử khớp ⇒ absent=True"
+        }
+      ]
+    },
+    {
+      "test_case_id": "N011",
+      "type": "NEGATIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "negative_transition_id": "NT_DELETE_NONEXISTENT_ITEM",
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "is_control": true,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "NT_DELETE_NONEXISTENT_ITEM",
+          "outcome_expected": "REJECT_GRACEFUL",
+          "security_rule_ids": [
+            "JSR-LIFECYCLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            404
+          ],
+          "actual": 404,
+          "actual_class": "4xx"
+        },
+        {
+          "step_no": 1,
+          "transition_id": "NT_DELETE_NONEXISTENT_ITEM",
+          "outcome_expected": "REJECT_GRACEFUL",
+          "security_rule_ids": [
+            "JSR-LIFECYCLE-01"
+          ],
+          "check": "postcondition[victim_basket]",
+          "op": "absent",
+          "path": "$.Products[*]",
+          "status": "PASS",
+          "category": null,
+          "actual": "0 khớp",
+          "evidence": "$.Products[*]: 0 phần tử khớp ⇒ absent=True"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P001",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-ROLE-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P002",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_VIEW_BASKET",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P003",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_CHECKOUT",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P004",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P005",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_DELETE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P006",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P007",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_DELETE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P008",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_CHECKOUT",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P009",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_DELETE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P010",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_DELETE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_VIEW_BASKET",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P011",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_CHECKOUT",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P012",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_VIEW_BASKET",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P014",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_VIEW_BASKET",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_CHECKOUT",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P015",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_VIEW_BASKET",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_VIEW_BASKET",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P019",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_DELETE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_VIEW_BASKET",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P023",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_DELETE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_CHECKOUT",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P028",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_REGISTER",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            201
+          ],
+          "actual": 201,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_VIEW_BASKET",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_CHECKOUT",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01",
+            "JSR-ROLE-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P033",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_DELETE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_VIEW_BASKET",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P034",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_CHECKOUT",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P035",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_DELETE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_DELETE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P036",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_DELETE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_CHECKOUT",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P042",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_DELETE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_CHECKOUT",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P044",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_DELETE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_VIEW_BASKET",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_CHECKOUT",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P046",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_VIEW_BASKET",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_CHECKOUT",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P051",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_VIEW_BASKET",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_CHECKOUT",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-CHECKOUT-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    },
+    {
+      "test_case_id": "P052",
+      "type": "POSITIVE",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "negative_transition_id": null,
+      "fault_group": null,
+      "is_control": false,
+      "verdict": "PASS",
+      "confidence": "HIGH",
+      "severity": null,
+      "category": null,
+      "fault_detected": false,
+      "assertions": [
+        {
+          "step_no": 1,
+          "transition_id": "T_VIEW_BASKET",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 2,
+          "transition_id": "T_VIEW_BASKET",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 3,
+          "transition_id": "T_ADD_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 4,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        },
+        {
+          "step_no": 5,
+          "transition_id": "T_UPDATE_ITEM",
+          "outcome_expected": "ACCEPT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "http_status",
+          "category": null,
+          "expected": [
+            200
+          ],
+          "actual": 200,
+          "actual_class": "2xx"
+        }
+      ]
+    }
+  ]
+}

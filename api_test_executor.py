@@ -12,7 +12,11 @@ Kiến trúc (xem docs/api_test_executor_design.md)::
                         │                ExecutionContext   (response từng bước, giải $ref)
                         │                Transport          (TestClient trong tiến trình | httpx tới server ngoài)
                         │                EnvironmentManager (DB kiểm thử riêng, reset, fixture)
-                        └──────────────► StateObserver      (GET /api/cart, /api/products, /api/orders, /api/payments)
+                        │                ActorSession       (phiên riêng mỗi actor: đăng ký/đăng nhập, header JWT)
+                        └──────────────► StateObserver      (probe GET của target profile; mặc định 4 API của BShop)
+
+Phần phụ thuộc hệ thống đích (actor, probe, reset, redact) nằm trong target profile (``target_profile.py``,
+``targets/*.json``). Không truyền profile thì dùng profile BShop tích hợp sẵn, hành vi giữ nguyên như trước.
 
 Chạy::
 
@@ -29,24 +33,44 @@ import shutil
 import sys
 import tempfile
 import time
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Protocol, Sequence
 from urllib.parse import quote
 
+from target_profile import (
+    BSHOP_PROBES,
+    DEFAULT_REDACT_KEYS,
+    ActorSession,
+    ActorSetupError,
+    case_slug,
+    ProbeSpec,
+    ProfileError,
+    ResetError,
+    ResetSpec,
+    TargetProfile,
+    TemplateError,
+    default_profile,
+    jsonpath,
+    jsonpath_one,
+    load_profile,
+    open_sessions,
+    render,
+    run_reset,
+)
+
 EXECUTOR_NAME = "BShop API Test Executor"
 RESULT_SCHEMA_VERSION = "1.0"
 SUPPORTED_TEST_CASE_SCHEMA_MAJOR = "1"
 EXECUTABLE_READINESS = ("READY", "PARTIALLY_READY")
-DEFAULT_REDACT_KEYS = ("customer_name", "phone", "address")
-OBSERVE_PROBES = (("cart", "/api/cart"), ("products", "/api/products"), ("orders", "/api/orders"),
-                  ("payments", "/api/payments"))
+OBSERVE_PROBES = BSHOP_PROBES
 
 __all__ = [
     "ApiTestExecutor", "SuiteLoader", "LoadedSuite", "TransitionApiMapper", "ExecutionContext", "StateObserver",
     "InProcessEnvironment", "ExternalEnvironment", "TestClientTransport", "HttpxTransport", "HttpResult",
     "ExecutorError", "TestCaseSchemaError", "UnsafeEnvironmentError", "UnresolvedReference", "MappingMismatch",
-    "TransportError", "redact", "load_suite", "main",
+    "TransportError", "redact", "load_suite", "main", "TargetProfile", "load_profile", "default_profile",
 ]
 
 
@@ -147,6 +171,14 @@ def validate_case(case: Any) -> list[str]:
             req = step.get("request")
             if not isinstance(req, dict) or not all(k in req for k in ("method", "path", "path_params", "body")):
                 problems.append(f"bước {index}: 'request' phải có method, path, path_params, body")
+            elif "headers" in req and not isinstance(req["headers"], dict):
+                problems.append(f"bước {index}: 'request.headers' phải là đối tượng")
+            if "actor" in step and step["actor"] is not None and not isinstance(step["actor"], str):
+                problems.append(f"bước {index}: 'actor' phải là chuỗi")
+            extract = step.get("extract")
+            if extract is not None and not (isinstance(extract, dict)
+                                            and all(isinstance(k, str) and isinstance(v, str) for k, v in extract.items())):
+                problems.append(f"bước {index}: 'extract' phải là đối tượng {{biến: JSONPath}}")
         else:
             problems.append(f"bước {index}: kind không hỗ trợ: {kind!r}")
     return problems
@@ -246,7 +278,12 @@ _REF = re.compile(r"^\$ref:steps\.(\d+)\.response((?:\.[A-Za-z0-9_\-]+)*)$")
 
 
 class ExecutionContext:
-    """Lưu response từng bước và giải tham chiếu ``$ref:steps.N.response.<đường dẫn>``."""
+    """Lưu response từng bước và giải tham chiếu.
+
+    * ``$ref:steps.N.response.<đường dẫn>``: giá trị trong response của bước N.
+    * ``$var:<tên>``: biến đã bắt được (``captures``/``extract`` của bước trước) hoặc biến của actor
+      (``$var:victim.bid``, ``$var:attacker.user_id``).
+    """
 
     def __init__(self) -> None:
         self.responses: dict[int, dict[str, Any]] = {}
@@ -275,9 +312,19 @@ class ExecutionContext:
             raise UnresolvedReference(f"{ref}: giá trị là null")
         return node
 
+    def lookup_var(self, ref: str) -> Any:
+        name = ref[len("$var:"):]
+        if name not in self.variables:
+            raise UnresolvedReference(f"{ref}: biến chưa có")
+        if self.variables[name] is None:
+            raise UnresolvedReference(f"{ref}: giá trị là null")
+        return self.variables[name]
+
     def resolve(self, value: Any) -> Any:
         if isinstance(value, str) and value.startswith("$ref:"):
             return self.lookup(value)
+        if isinstance(value, str) and value.startswith("$var:"):
+            return self.lookup_var(value)
         if isinstance(value, dict):
             return {k: self.resolve(v) for k, v in value.items()}
         if isinstance(value, list):
@@ -296,6 +343,18 @@ class ExecutionContext:
                 missing[name] = str(exc)
         return got, missing
 
+    def extract(self, body: Any, rules: Mapping[str, str] | None) -> tuple[dict[str, Any], dict[str, str]]:
+        """Lấy biến từ response của bước hiện tại bằng JSONPath (``{"basket_item_id": "$.data.id"}``)."""
+        got: dict[str, Any] = {}
+        missing: dict[str, str] = {}
+        for name, expr in (rules or {}).items():
+            try:
+                got[name] = jsonpath_one(body, expr)
+                self.variables[name] = got[name]
+            except (LookupError, ProfileError) as exc:
+                missing[name] = str(exc)
+        return got, missing
+
 
 # ---------------------------------------------------------------------------
 # Transport
@@ -309,7 +368,16 @@ class HttpResult:
 
 
 class Transport(Protocol):
-    def request(self, method: str, url: str, *, json_body: Any = None, params: Mapping[str, Any] | None = None) -> HttpResult: ...
+    def request(self, method: str, url: str, *, json_body: Any = None, params: Mapping[str, Any] | None = None,
+                headers: Mapping[str, str] | None = None) -> HttpResult: ...
+
+
+def _send(transport: Any, method: str, url: str, *, json_body: Any = None, params: Mapping[str, Any] | None = None,
+          headers: Mapping[str, str] | None = None) -> HttpResult:
+    """Chỉ truyền ``headers`` khi có (transport cũ không nhận tham số này vẫn dùng được khi không có actor)."""
+    if headers:
+        return transport.request(method, url, json_body=json_body, params=params, headers=headers)
+    return transport.request(method, url, json_body=json_body, params=params)
 
 
 def _parse_body(response: Any) -> tuple[Any, str]:
@@ -324,12 +392,15 @@ class _HttpxBase:
 
     client: Any
 
-    def request(self, method: str, url: str, *, json_body: Any = None, params: Mapping[str, Any] | None = None) -> HttpResult:
+    def request(self, method: str, url: str, *, json_body: Any = None, params: Mapping[str, Any] | None = None,
+                headers: Mapping[str, str] | None = None) -> HttpResult:
         import httpx
 
         started = time.perf_counter()
         try:
             kwargs: dict[str, Any] = {"params": dict(params)} if params else {}
+            if headers:
+                kwargs["headers"] = dict(headers)
             if method.upper() in ("POST", "PUT", "PATCH") or json_body:
                 kwargs["json"] = json_body if json_body is not None else {}
             resp = self.client.request(method, url, **kwargs)
@@ -355,12 +426,13 @@ class TestClientTransport(_HttpxBase):
 
 
 class HttpxTransport(_HttpxBase):
-    """Gọi một server đang chạy (chế độ external)."""
+    """Gọi một server đang chạy (chế độ external). ``http_transport`` (ví dụ ``httpx.MockTransport``) dùng cho kiểm thử."""
 
-    def __init__(self, base_url: str, timeout: float = 10.0) -> None:
+    def __init__(self, base_url: str, timeout: float = 10.0, http_transport: Any = None) -> None:
         import httpx
 
-        self.client = httpx.Client(base_url=base_url, timeout=timeout)
+        kwargs = {"transport": http_transport} if http_transport is not None else {}
+        self.client = httpx.Client(base_url=base_url, timeout=timeout, **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -451,30 +523,49 @@ class InProcessEnvironment:
 
 
 class ExternalEnvironment:
-    """Server đang chạy bên ngoài: KHÔNG có reset/fixture nên không bảo đảm cô lập; phải cho phép tường minh."""
+    """Server đang chạy bên ngoài, không có fixture database.
+
+    Không có ``reset`` (hoặc reset chỉ một lần cho cả suite) thì không bảo đảm cô lập giữa các test case, nên phải
+    cho phép tường minh bằng ``allow_dirty_target``. ``reset.scope == "case"`` chạy lệnh reset trước mỗi test case.
+    """
 
     supports_fixture = False
-    isolation = "NOT_GUARANTEED"
 
-    def __init__(self, base_url: str, *, allow_dirty_target: bool = False, timeout: float = 10.0) -> None:
-        if not allow_dirty_target:
+    def __init__(self, base_url: str, *, allow_dirty_target: bool = False, timeout: float = 10.0,
+                 reset: ResetSpec | None = None, routes_path: str | None = "/openapi.json",
+                 http_transport: Any = None) -> None:
+        self.reset = reset or ResetSpec()
+        if not allow_dirty_target and self.reset.scope != "case":
             raise UnsafeEnvironmentError(
-                "chế độ external không reset được database của server; cần allow_dirty_target=True "
-                "(--allow-dirty-target) và chỉ dùng với server kiểm thử.")
-        self.base_url, self.timeout = base_url.rstrip("/"), timeout
-        self._transport = HttpxTransport(self.base_url, timeout)
+                "chế độ external không reset được database của server giữa các test case; cần allow_dirty_target=True "
+                "(--allow-dirty-target) và chỉ dùng với server kiểm thử, hoặc khai báo reset.scope='case' trong profile.")
+        self.base_url, self.timeout, self.routes_path = base_url.rstrip("/"), timeout, routes_path
+        self._transport = HttpxTransport(self.base_url, timeout, http_transport)
+        self._suite_reset_done = False
+        self.reset_log: list[dict[str, Any]] = []
+
+    @property
+    def isolation(self) -> str:
+        return "RESET_BETWEEN_CASES" if self.reset.scope == "case" else "NOT_GUARANTEED"
 
     def transport(self) -> HttpxTransport:
         return self._transport
 
     def routes(self) -> set[tuple[str, str]] | None:
+        if not self.routes_path:
+            return None
         try:
-            return routes_from_openapi(self._transport.request("GET", "/openapi.json").body)
+            return routes_from_openapi(self._transport.request("GET", self.routes_path).body)
         except (TransportError, AttributeError):
             return None
 
     def prepare(self) -> None:
-        return None
+        if self.reset.scope == "case" or (self.reset.scope == "suite" and not self._suite_reset_done):
+            try:
+                self.reset_log.append(run_reset(self.reset, self._transport))
+            except ResetError as exc:
+                raise ExecutorError(f"reset thất bại: {exc}") from exc
+            self._suite_reset_done = True
 
     def cleanup(self) -> None:
         return None
@@ -486,33 +577,79 @@ class ExternalEnvironment:
         raise ExecutorError("chế độ external không áp dụng được fixture database")
 
     def describe(self) -> dict[str, Any]:
+        reset = {"none": "không có; dữ liệu của test case trước có thể còn lại trên server",
+                 "suite": "một lần trước test case đầu tiên; các test case sau dùng chung dữ liệu",
+                 "case": "trước mỗi test case"}[self.reset.scope]
         return {"mode": "external_http", "base_url": self.base_url, "isolation": self.isolation,
-                "reset": "không có; dữ liệu của test case trước có thể còn lại trên server"}
+                "reset": reset, **({"reset_command": self.reset.command} if self.reset.command else {})}
 
 
 # ---------------------------------------------------------------------------
 # State Observer
 # ---------------------------------------------------------------------------
 class StateObserver:
-    """Thu thập trạng thái quan sát được qua các API GET đã có (không đọc database trực tiếp)."""
+    """Thu thập trạng thái quan sát được qua các probe GET của target profile (không đọc database trực tiếp).
 
-    def __init__(self, transport: Transport) -> None:
+    Probe có ``actor`` được gửi kèm header của phiên actor đó; ``{biến}`` trong path/query lấy từ biến của test case
+    (ví dụ ``/rest/basket/{victim.bid}``). Probe ``optional`` lỗi thì ghi vào ``_unavailable`` thay vì báo lỗi.
+    """
+
+    def __init__(self, transport: Transport, profile: TargetProfile | None = None) -> None:
         self.transport = transport
+        self.profile = profile or default_profile()
 
-    def observe(self) -> tuple[dict[str, Any], list[str]]:
+    def observe(self, variables: Mapping[str, Any] | None = None,
+                sessions: Mapping[str, ActorSession] | None = None) -> tuple[dict[str, Any], list[str]]:
         state: dict[str, Any] = {}
         errors: list[str] = []
-        for name, path in OBSERVE_PROBES:
+        unavailable: dict[str, str] = {}
+        for probe in self.profile.probes:
             try:
-                res = self.transport.request("GET", path)
-            except TransportError as exc:
-                errors.append(f"{path}: {exc.kind}: {exc}")
+                state[probe.name] = self._fetch(probe, variables or {}, sessions or {})
+            except _ProbeFailed as exc:
+                if probe.optional:
+                    unavailable[probe.name] = str(exc)
+                else:
+                    errors.append(str(exc))
+        out = self._normalize(state) if self.profile.normalizer == "bshop" else self._select(state, unavailable)
+        if unavailable:
+            out["_unavailable"] = unavailable
+        return out, errors
+
+    def _fetch(self, probe: ProbeSpec, variables: Mapping[str, Any], sessions: Mapping[str, ActorSession]) -> Any:
+        try:
+            path, query = render(probe.path, variables), render(probe.query, variables)
+        except TemplateError as exc:
+            raise _ProbeFailed(f"{probe.path}: {exc}") from exc
+        headers = None
+        if probe.actor is not None:
+            if probe.actor not in sessions:
+                raise _ProbeFailed(f"{path}: actor '{probe.actor}' chưa có phiên")
+            headers = sessions[probe.actor].headers
+        try:
+            res = _send(self.transport, "GET", path, params=query or None, headers=headers)
+        except TransportError as exc:
+            raise _ProbeFailed(f"{path}: {exc.kind}: {exc}") from exc
+        if res.status_code != 200:
+            raise _ProbeFailed(f"{path}: HTTP {res.status_code}")
+        return res.body
+
+    def _select(self, raw: Mapping[str, Any], unavailable: dict[str, str]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for probe in self.profile.probes:
+            if probe.name not in raw:
                 continue
-            if res.status_code != 200:
-                errors.append(f"{path}: HTTP {res.status_code}")
-                continue
-            state[name] = res.body
-        return self._normalize(state), errors
+            if probe.select is None:
+                out[probe.name] = raw[probe.name]
+            elif probe.many:
+                out[probe.name] = jsonpath(raw[probe.name], probe.select)
+            else:
+                try:
+                    out[probe.name] = jsonpath_one(raw[probe.name], probe.select)
+                except LookupError as exc:
+                    out[probe.name] = None
+                    unavailable[probe.name] = str(exc)
+        return out
 
     @staticmethod
     def _normalize(raw: Mapping[str, Any]) -> dict[str, Any]:
@@ -534,6 +671,10 @@ class StateObserver:
         except (KeyError, TypeError) as exc:
             out["_normalization_error"] = f"{type(exc).__name__}: {exc}"
         return out
+
+
+class _ProbeFailed(Exception):
+    pass
 
 
 def _initial_mismatches(observed: Mapping[str, Any], initial: Mapping[str, Any]) -> list[str]:
@@ -558,13 +699,22 @@ def _initial_mismatches(observed: Mapping[str, Any], initial: Mapping[str, Any])
 # Executor
 # ---------------------------------------------------------------------------
 class ApiTestExecutor:
-    """Thực thi test case theo thứ tự các bước và ghi nhận kết quả (không đánh giá đúng/sai)."""
+    """Thực thi test case theo thứ tự các bước và ghi nhận kết quả (không đánh giá đúng/sai).
+
+    ``profile`` mô tả hệ thống đích (actor, probe, redact...). Mỗi test case có phiên actor mới; bước có ``actor``
+    được gửi kèm header của phiên đó (bước không ghi actor dùng ``profile.default_actor``, nếu có).
+    """
 
     def __init__(self, transport: Transport, environment: Any, mapper: TransitionApiMapper, *,
-                 observe: bool = True, redact_keys: Sequence[str] = DEFAULT_REDACT_KEYS) -> None:
+                 observe: bool = True, redact_keys: Sequence[str] | None = None,
+                 profile: TargetProfile | None = None) -> None:
         self.transport, self.env, self.mapper = transport, environment, mapper
-        self.observer = StateObserver(transport) if observe else None
-        self.redact_keys = tuple(redact_keys)
+        self.profile = profile or default_profile()
+        self.observer = StateObserver(transport, self.profile) if observe else None
+        self.redact_keys = tuple(redact_keys) if redact_keys is not None else tuple(self.profile.redact_keys)
+        self._sessions: dict[str, ActorSession] = {}
+        self._ctx: ExecutionContext | None = None
+        self._case_vars: dict[str, Any] = {}
 
     # --- suite -----------------------------------------------------------
     def run_suite(self, suite: LoadedSuite, *, only: Sequence[str] | None = None, limit: int | None = None,
@@ -583,7 +733,8 @@ class ApiTestExecutor:
             "scope": "chỉ thực thi và ghi nhận; không so sánh expected/actual, không kết luận lỗ hổng (Phần 7–8)",
             "source": {"test_cases": suite.source, "sha256": suite.sha256, "generator": suite.meta.get("generator"),
                        "schema_version": suite.meta.get("schema_version")},
-            "environment": {**self.env.describe(), "redacted_keys": list(self.redact_keys), "observation": self.observer is not None},
+            "environment": {**self.env.describe(), "redacted_keys": list(self.redact_keys), "observation": self.observer is not None,
+                            "target_profile": self.profile.describe()},
             "summary": self._summary(results), "results": results,
             **({"run": dict(extra_meta)} if extra_meta else {}),
         }
@@ -595,7 +746,9 @@ class ApiTestExecutor:
                 "execution_status": "SKIPPED",
                 "skip_reason": {"code": item.get("reason_code") or "NOT_CONVERTED",
                                 "message": item.get("reason") or "path không được chuyển thành test case ở Phần 5",
-                                "source": "test_cases.json/unconverted_paths"},
+                                "source": "test_cases.json/unconverted_paths",
+                                # PROVEN_INFEASIBLE / SEARCH_EXHAUSTED / GENERATOR_ERROR / MODEL_ERROR (None với file cũ)
+                                "feasibility_verdict": item.get("feasibility_verdict")},
                 "steps": [], "errors": []}
 
     @staticmethod
@@ -652,6 +805,7 @@ class ApiTestExecutor:
         except Exception as exc:  # noqa: BLE001 - một test case lỗi không được làm dừng cả suite
             record["errors"].append({"step_no": None, "kind": "EXCEPTION", "message": f"{type(exc).__name__}: {exc}"})
         finally:
+            self._sessions, self._ctx, self._case_vars = {}, None, {}
             try:
                 self.env.cleanup()
             except Exception as exc:  # noqa: BLE001
@@ -678,15 +832,41 @@ class ApiTestExecutor:
     def _observe(self) -> tuple[dict[str, Any] | None, list[str]]:
         if self.observer is None:
             return None, []
-        return self.observer.observe()
+        return self.observer.observe(self._ctx.variables if self._ctx else None, self._sessions)
+
+    def _open_actor_sessions(self, case: Mapping[str, Any], ctx: ExecutionContext, record: dict[str, Any]) -> bool:
+        """Tạo phiên mới cho các actor của profile; ``False`` nếu không tạo được (test case dừng, EXECUTION_ERROR)."""
+        if not self.profile.actors:
+            return True
+        try:
+            self._sessions = open_sessions(self.profile, self.transport, case_id=case["test_case_id"],
+                                           nonce=self._case_vars["nonce"])
+        except ActorSetupError as exc:
+            record["errors"].append({"step_no": None, "kind": "ACTOR_SETUP_FAILED", "message": str(exc)})
+            return False
+        for name, session in self._sessions.items():
+            ctx.variables.update({f"{name}.{k}": v for k, v in session.variables.items()})
+        record["actors"] = {name: {"variables": redact(session.variables, self.redact_keys),
+                                   "headers": sorted(session.headers), "auth": session.log}
+                            for name, session in self._sessions.items()}
+        return True
 
     def _execute(self, case: Mapping[str, Any], record: dict[str, Any]) -> None:
         self.env.prepare()
+        ctx = self._ctx = ExecutionContext()
+        self._case_vars = {"case_id": case["test_case_id"], "case_slug": case_slug(case["test_case_id"]),
+                           "nonce": uuid.uuid4().hex[:10]}
+        ctx.variables.update(self._case_vars)
+        if not self._open_actor_sessions(case, ctx, record):
+            return
         initial, obs_errors = self._observe()
-        mismatches = _initial_mismatches(initial, case["initial_data"]) if initial is not None else []
+        checked = initial is not None and self.profile.initial_state_check == "bshop"
+        mismatches = _initial_mismatches(initial, case["initial_data"]) if checked else []
         record["isolation"] = {**{k: v for k, v in self.env.describe().items() if k in ("mode", "isolation")},
-                               "initial_state_matches_test_case": (not mismatches) if initial is not None else None,
+                               "initial_state_matches_test_case": (not mismatches) if checked else None,
                                "initial_state_mismatches": mismatches}
+        if self.profile.actors:
+            record["isolation"]["actors"] = "FRESH_SESSION_PER_CASE"
         record["initial_observed_state"] = initial
         if obs_errors:
             record["errors"].append({"step_no": None, "kind": "OBSERVATION_FAILED", "message": "; ".join(obs_errors)})
@@ -694,7 +874,6 @@ class ApiTestExecutor:
             record["errors"].append({"step_no": None, "kind": "ENVIRONMENT_MISMATCH",
                                      "message": "trạng thái ban đầu không khớp test case: " + "; ".join(mismatches)})
             return
-        ctx = ExecutionContext()
         for step in case["steps"]:
             if step["kind"] == "FIXTURE":
                 rec = self._run_fixture(case, step)
@@ -731,32 +910,58 @@ class ApiTestExecutor:
         rec["duration_ms"] = round((time.perf_counter() - started) * 1000, 3)
         return rec
 
+    def _tmpl(self, value: Any) -> Any:
+        """Thay ``{case_id}``/``{case_slug}``/``{nonce}`` trong request (chỉ với target có actor; BShop không đổi)."""
+        return render(value, self._case_vars) if self.profile.actors else value
+
+    def _actor_headers(self, actor: str | None) -> dict[str, str]:
+        if actor is None:
+            return {}
+        if actor not in self._sessions:
+            raise KeyError(actor)
+        return dict(self._sessions[actor].headers)
+
     def _run_request_step(self, case: Mapping[str, Any], step: Mapping[str, Any], ctx: ExecutionContext) -> dict[str, Any]:
         rec: dict[str, Any] = {**self._step_header(case, step), "error": None}
         req = step["request"]
+        actor = step.get("actor") or self.profile.default_actor
+        if actor is not None:
+            rec["actor"] = actor
         try:
             rec["mapped_from"] = self.mapper.validate_step(step)
         except MappingMismatch as exc:
             return {**rec, "execution_status": "ERROR", "request": self._req_view(req, req["path_params"], req["body"], None),
                     "error": {"kind": "MAPPING_MISMATCH", "message": str(exc)}, "duration_ms": 0.0}
         try:
-            params = ctx.resolve(req["path_params"])
-            body = ctx.resolve(req["body"])
-            query = ctx.resolve(req.get("query") or {})
+            headers = self._actor_headers(actor)
+        except KeyError:
+            return {**rec, "execution_status": "ERROR", "request": self._req_view(req, req["path_params"], req["body"], None),
+                    "error": {"kind": "UNKNOWN_ACTOR", "message": f"actor '{actor}' không có trong target profile "
+                                                                  f"'{self.profile.name}'"}, "duration_ms": 0.0}
+        try:
+            params = ctx.resolve(self._tmpl(req["path_params"]))
+            body = ctx.resolve(self._tmpl(req["body"]))
+            query = ctx.resolve(self._tmpl(req.get("query") or {}))
+            headers.update({str(k): str(v) for k, v in ctx.resolve(self._tmpl(req.get("headers") or {})).items()})
         except UnresolvedReference as exc:
             return {**rec, "execution_status": "NOT_SENT", "request": self._req_view(req, req["path_params"], req["body"], None),
                     "error": {"kind": "UNRESOLVED_REF", "message": str(exc)}, "duration_ms": 0.0}
+        except TemplateError as exc:
+            return {**rec, "execution_status": "NOT_SENT", "request": self._req_view(req, req["path_params"], req["body"], None),
+                    "error": {"kind": "UNRESOLVED_TEMPLATE", "message": str(exc)}, "duration_ms": 0.0}
         url = req["path"]
         for name, value in params.items():
             url = url.replace("{" + name + "}", quote(str(value), safe=""))
-        rec["request"] = self._req_view(req, params, body, url, query)
+        rec["request"] = self._req_view(req, params, body, url, query, headers)
         try:
-            res = self.transport.request(req["method"], url, json_body=body, params=query or None)
+            res = _send(self.transport, req["method"], url, json_body=body, params=query or None, headers=headers or None)
         except TransportError as exc:
             rec.update(execution_status="ERROR", error={"kind": exc.kind, "message": str(exc)}, duration_ms=0.0)
             return rec
         ctx.record(step["step_no"], res.status_code, res.body)
         captured, missing = ctx.capture(step.get("captures"))
+        extracted, extract_missing = ctx.extract(res.body, step.get("extract"))
+        captured, missing = {**captured, **extracted}, {**missing, **extract_missing}
         rec.update(
             execution_status="SENT",
             response={"status_code": res.status_code, "status_class": _status_class(res.status_code),
@@ -764,13 +969,17 @@ class ApiTestExecutor:
             captured=captured, capture_missing=missing, duration_ms=round(res.duration_ms, 3))
         return rec
 
-    def _req_view(self, req: Mapping[str, Any], params: Any, body: Any, url: str | None, query: Any = None) -> dict[str, Any]:
-        return {"method": req["method"], "path_template": req["path"], "url": url, "path_params": params,
+    def _req_view(self, req: Mapping[str, Any], params: Any, body: Any, url: str | None, query: Any = None,
+                  headers: Mapping[str, str] | None = None) -> dict[str, Any]:
+        view = {"method": req["method"], "path_template": req["path"], "url": url, "path_params": params,
                 "query": query or {}, "body": redact(body, self.redact_keys)}
+        if headers:
+            view["headers"] = {k: f"<redacted len={len(v)}>" for k, v in headers.items()}  # giá trị header là bí mật (JWT)
+        return view
 
     def _run_probes(self, case: Mapping[str, Any], ctx: ExecutionContext) -> list[dict[str, Any]]:
         """Gửi các probe GET trong ``assertions`` (mỗi URL một lần) và ghi lại phản hồi; không đánh giá."""
-        grouped: dict[tuple[str, str], dict[str, Any]] = {}
+        grouped: dict[tuple[str, str, str | None], dict[str, Any]] = {}
         out: list[dict[str, Any]] = []
         for a in case.get("assertions", []):
             probe = a.get("probe")
@@ -787,16 +996,25 @@ class ApiTestExecutor:
                 out.append({"assertion_ids": [a["id"]], "execution_status": "NOT_SENT", "request": {"method": "GET", "path_template": probe["path"]},
                             "error": {"kind": "UNBOUND_PATH_PARAM", "message": f"probe thiếu path param {sorted(unbound)}"}})
                 continue
+            actor = probe.get("actor") or a.get("actor") or self.profile.default_actor
+            try:
+                headers = self._actor_headers(actor)
+            except KeyError:
+                out.append({"assertion_ids": [a["id"]], "execution_status": "NOT_SENT", "request": {"method": "GET", "path_template": probe["path"]},
+                            "error": {"kind": "UNKNOWN_ACTOR", "message": f"actor '{actor}' không có trong target profile"}})
+                continue
             url = probe["path"]
             for k, v in params.items():
                 url = url.replace("{" + k + "}", quote(str(v), safe=""))
-            key = ("GET", url)
+            key = ("GET", url, actor)
             if key in grouped:
                 grouped[key]["assertion_ids"].append(a["id"])
                 continue
             entry: dict[str, Any] = {"assertion_ids": [a["id"]], "request": {"method": "GET", "path_template": probe["path"], "url": url}}
+            if actor is not None:
+                entry["actor"] = actor
             try:
-                res = self.transport.request("GET", url)
+                res = _send(self.transport, "GET", url, headers=headers or None)
                 entry.update(execution_status="SENT", response={"status_code": res.status_code, "status_class": _status_class(res.status_code),
                                                                 "body": redact(res.body, self.redact_keys)})
             except TransportError as exc:
@@ -816,7 +1034,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--output", default="test_execution_results.json")
     parser.add_argument("--mode", choices=("inprocess", "external"), default="inprocess")
     parser.add_argument("--db-path", default=None, help="file SQLite kiểm thử (mặc định: database tạm, tự xóa)")
-    parser.add_argument("--base-url", default=None, help="URL server (chế độ external)")
+    parser.add_argument("--base-url", default=None, help="URL server (chế độ external; mặc định base_url của profile)")
+    parser.add_argument("--target-profile", default=None,
+                        help="profile hệ thống đích (targets/*.json): actor, probe, reset; mặc định BShop tích hợp sẵn")
     parser.add_argument("--allow-dirty-target", action="store_true", help="chấp nhận server external không reset được")
     parser.add_argument("--timeout", type=float, default=10.0)
     parser.add_argument("--only", default=None, help="danh sách test_case_id, phân cách bằng dấu phẩy")
@@ -826,20 +1046,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     cases_path = Path(args.test_cases)
     env: Any = None
     try:
+        profile = load_profile(args.target_profile) if args.target_profile else default_profile()
         suite = load_suite(cases_path)
         model_path = Path(args.model) if args.model else cases_path.with_name("efsm_model.json")
         if args.mode == "external":
-            if not args.base_url:
-                raise ExecutorError("--base-url là bắt buộc ở chế độ external")
-            env = ExternalEnvironment(args.base_url, allow_dirty_target=args.allow_dirty_target, timeout=args.timeout)
+            base_url = args.base_url or profile.base_url
+            if not base_url:
+                raise ExecutorError("--base-url là bắt buộc ở chế độ external (profile không có base_url)")
+            env = ExternalEnvironment(base_url, allow_dirty_target=args.allow_dirty_target, timeout=args.timeout,
+                                      reset=profile.reset, routes_path=profile.routes_openapi_path)
         else:
             env = InProcessEnvironment(args.db_path, project_root=cases_path.resolve().parent)
         mapper = TransitionApiMapper.from_file(model_path, env.routes())
-        executor = ApiTestExecutor(env.transport(), env, mapper, observe=not args.no_observe)
+        executor = ApiTestExecutor(env.transport(), env, mapper, observe=not args.no_observe, profile=profile)
         only = [x.strip() for x in args.only.split(",")] if args.only else None
         results = executor.run_suite(suite, only=only, limit=args.limit)
         Path(args.output).write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    except ExecutorError as exc:
+    except (ExecutorError, ProfileError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
     finally:

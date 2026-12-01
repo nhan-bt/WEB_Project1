@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "name": "juiceshop",
+  "description": "OWASP Juice Shop chạy local bằng Docker. Mỗi test case đăng ký 2 user mới (victim, attacker) và đăng nhập lấy JWT, nên giỏ hàng của các test case không dính nhau; tồn kho, sản phẩm và coupon vẫn dùng chung giữa các test case.",
+  "notes": [
+    "Khởi động: docker run -d --name juice-shop -p 3000:3000 bkimminich/juice-shop",
+    "Chỉ chạy với Juice Shop trên máy mình; không chạy với instance public của người khác.",
+    "Endpoint lấy theo API REST của Juice Shop; cần kiểm lại trên đúng phiên bản image đang chạy (bước 1).",
+    "Không dùng /api/Challenges làm probe: đó là ground truth để chấm điểm sau khi chạy, không phải oracle phát hiện lỗi."
+  ],
+  "base_url": "http://127.0.0.1:3000",
+  "routes_openapi_path": null,
+  "normalizer": "select",
+  "initial_state_check": "none",
+  "redact_keys": ["password", "passwordRepeat", "token", "securityAnswer", "totpSecret"],
+  "default_actor": "victim",
+  "actors": {
+    "anon": {"credentials": {}, "auth": [], "headers": {}},
+    "victim": {
+      "credentials": {"email": "victim-{case_slug}-{nonce}@juice-sh.op", "password": "Victim-{nonce}"},
+      "auth": [
+        {"name": "register", "method": "POST", "path": "/api/Users/",
+         "body": {"email": "{email}", "password": "{password}", "passwordRepeat": "{password}"},
+         "expect_status": [201], "extract": {"user_id": "$.data.id"}},
+        {"name": "login", "method": "POST", "path": "/rest/user/login",
+         "body": {"email": "{email}", "password": "{password}"},
+         "expect_status": [200], "extract": {"token": "$.authentication.token", "bid": "$.authentication.bid"}}
+      ],
+      "headers": {"Authorization": "Bearer {token}"}
+    },
+    "attacker": {
+      "credentials": {"email": "attacker-{case_slug}-{nonce}@juice-sh.op", "password": "Attacker-{nonce}"},
+      "auth": [
+        {"name": "register", "method": "POST", "path": "/api/Users/",
+         "body": {"email": "{email}", "password": "{password}", "passwordRepeat": "{password}"},
+         "expect_status": [201], "extract": {"user_id": "$.data.id"}},
+        {"name": "login", "method": "POST", "path": "/rest/user/login",
+         "body": {"email": "{email}", "password": "{password}"},
+         "expect_status": [200], "extract": {"token": "$.authentication.token", "bid": "$.authentication.bid"}}
+      ],
+      "headers": {"Authorization": "Bearer {token}"}
+    }
+  },
+  "probes": [
+    {"name": "victim_basket", "actor": "victim", "path": "/rest/basket/{victim.bid}", "select": "$.data"},
+    {"name": "attacker_basket", "actor": "attacker", "path": "/rest/basket/{attacker.bid}", "select": "$.data"},
+    {"name": "victim_wallet", "actor": "victim", "path": "/rest/wallet/balance", "select": "$.data", "optional": true},
+    {"name": "victim_orders", "actor": "victim", "path": "/rest/order-history", "select": "$.data", "optional": true},
+    {"name": "stock", "actor": "victim", "path": "/api/Quantitys/", "select": "$.data", "optional": true}
+  ],
+  "reset": {
+    "scope": "suite",
+    "command": ["docker", "restart", "juice-shop"],
+    "command_timeout": 120,
+    "ready_path": "/rest/admin/application-version",
+    "ready_timeout": 180,
+    "ready_interval": 2
+  }
+}
