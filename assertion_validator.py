@@ -43,6 +43,7 @@ UNSUPPORTED = "UNSUPPORTED_EXPECTATION"
 SPEC_ISSUE = "SPEC_OR_TESTDATA_ISSUE"
 
 _CATEGORY_BY_OUTCOME = {"REJECT": ACCESS_CONTROL, "ACCEPT_BUT_SANITIZED": MASS_ASSIGNMENT}
+_MISSING = object()
 _OPS = {"==": lambda a, b: a == b, "!=": lambda a, b: a != b, ">": lambda a, b: a > b,
         ">=": lambda a, b: a >= b, "<": lambda a, b: a < b, "<=": lambda a, b: a <= b,
         "in": lambda a, b: a in b, "not_in": lambda a, b: a not in b}
@@ -107,18 +108,26 @@ class AssertionValidator:
         if exec_status == "SKIPPED":
             return {**head, "verdict": SKIPPED, "fault_detected": False, "assertions": [],
                     "note": {"code": "SKIPPED", "message": (result.get("skip_reason") or {}).get("message", "")}}
-        assertions, steps_by_no = [], {s.get("step_no"): s for s in result.get("steps", [])}
+        steps_by_no = {s.get("step_no"): s for s in result.get("steps", [])}
+        checks: list[dict[str, Any]] = []
+        conclusions: list[dict[str, Any]] = []
+        fault_group = case.get("fault_group")
         for cstep in case.get("steps", []):
             exp = cstep.get("expected")
-            if not isinstance(exp, dict) or "outcome" not in exp:
-                continue  # bước setup, không phải điểm kiểm tra
+            if not isinstance(exp, dict) or "outcome" not in exp or cstep.get("role") == "impact":
+                continue  # bước setup / bước impact_followup: không phải điểm kiểm tra vi phạm ban đầu
             rstep = steps_by_no.get(cstep.get("step_no"))
-            assertions.extend(self._eval_step(case, cstep, exp, rstep))
-        # cổng thực thi: lỗi ở các bước khác (setup) làm điểm kiểm tra không kết luận được
+            recs, concl = self._eval_step(case, cstep, exp, rstep, result)
+            checks.extend(recs)
+            conclusions.append(concl)
+            fault_group = fault_group or cstep.get("fault_group")
         gate = self._execution_gate(case, result, steps_by_no)
-        verdict = self._verdict([a["status"] for a in assertions], gate)
+        verdict, confidence, severity, category = self._combine(conclusions, gate)
         fault = verdict == FAIL and str(case.get("type", "")).upper() == "NEGATIVE"
-        doc = {**head, "verdict": verdict, "fault_detected": fault, "assertions": assertions}
+        doc = {**head, "fault_group": fault_group, "is_control": bool(case.get("is_control", False)),
+               "verdict": verdict, "confidence": confidence,
+               "severity": severity if fault else None, "category": category if fault else None,
+               "fault_detected": fault, "assertions": checks}
         if gate:
             doc["note"] = gate
         return doc
@@ -129,6 +138,8 @@ class AssertionValidator:
             errs = result.get("errors") or [{}]
             return {"code": EXECUTION_ISSUE, "message": "; ".join(e.get("message", "") for e in errs)[:300]}
         for cstep in case.get("steps", []):
+            if cstep.get("role") == "impact":
+                continue  # follow-up thất bại KHÔNG xóa finding ban đầu (ghi nhận riêng ở assertion impact)
             rstep = steps_by_no.get(cstep.get("step_no"))
             if rstep is None:
                 return {"code": EXECUTION_ISSUE, "message": f"bước {cstep.get('step_no')} không có trong kết quả"}
@@ -137,94 +148,199 @@ class AssertionValidator:
                         "message": f"bước {cstep.get('step_no')} có execution_status={rstep.get('execution_status')}"}
         return None
 
-    @staticmethod
-    def _verdict(statuses: list[str], gate: dict[str, Any] | None) -> str:
-        if FAIL in statuses:
-            return FAIL  # vi phạm bảo mật được chứng minh bằng dữ liệu, kể cả khi có bước lỗi khác
-        if gate or INCONCLUSIVE in statuses:
-            return INCONCLUSIVE
-        if not statuses:
-            return INCONCLUSIVE
-        return PASS
+    _SEV_RANK = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, None: 0}
+    _CONF_RANK = {"HIGH": 3, "MEDIUM": 2, "LOW": 1, None: 0}
 
-    # --- step ------------------------------------------------------------
+    @classmethod
+    def _combine(cls, conclusions: list[dict[str, Any]], gate: dict[str, Any] | None) -> tuple[str, str | None, str | None, str | None]:
+        fails = [c for c in conclusions if c["status"] == FAIL]
+        if fails:
+            top = max(fails, key=lambda c: cls._SEV_RANK.get(c.get("severity"), 0))
+            conf = max((c.get("confidence") for c in fails), key=lambda x: cls._CONF_RANK.get(x, 0))
+            return FAIL, conf, top.get("severity"), top.get("category")
+        if gate or any(c["status"] == INCONCLUSIVE for c in conclusions) or not conclusions:
+            return INCONCLUSIVE, None, None, None
+        conf = min((c.get("confidence") for c in conclusions), key=lambda x: cls._CONF_RANK.get(x, 99))
+        return PASS, conf, None, None
+
+    # --- đánh giá một bước điểm-kiểm-tra ---------------------------------
     def _eval_step(self, case: dict[str, Any], cstep: dict[str, Any], exp: dict[str, Any],
-                   rstep: dict[str, Any] | None) -> list[dict[str, Any]]:
+                   rstep: dict[str, Any] | None, result: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         n = cstep.get("step_no")
+        sev = cstep.get("severity")
         base = {"step_no": n, "transition_id": cstep.get("transition_id") or cstep.get("negative_transition_id"),
-                "outcome_expected": exp.get("outcome"), "security_rule_ids": cstep.get("security_rule_ids")
-                or case.get("security_rule_ids", [])}
-        category = _CATEGORY_BY_OUTCOME.get(exp.get("outcome"), DOMAIN_CONSTRAINT)
-        if exp.get("outcome") == "DOMAIN_CONSTRAINT" or (case.get("negative_transition_id") or "").find("QTY") >= 0:
-            category = DOMAIN_CONSTRAINT
+                "outcome_expected": exp.get("outcome"),
+                "security_rule_ids": cstep.get("security_rule_ids") or case.get("security_rule_ids", [])}
         if rstep is None or rstep.get("execution_status") != "SENT" or not isinstance(rstep.get("response"), dict):
-            return [{**base, "check": "http_status", "status": INCONCLUSIVE, "category": MISSING_DATA,
-                     "expected": exp.get("http_status"), "actual": None,
-                     "evidence": "bước chưa gửi được hoặc không có response"}]
+            rec = {**base, "check": "http_status", "status": INCONCLUSIVE, "category": MISSING_DATA,
+                   "expected": exp.get("http_status"), "actual": None, "evidence": "bước chưa gửi được hoặc không có response"}
+            return [rec], {"status": INCONCLUSIVE, "confidence": "LOW", "severity": sev, "category": MISSING_DATA}
         resp = rstep["response"]
-        code = resp.get("status_code")
-        body = resp.get("body")
-        out = [self._check_status(base, exp, category, code)]
-        if exp.get("outcome") == "ACCEPT_BUT_SANITIZED" and isinstance(exp.get("assert_response"), dict):
-            out.append(self._check_response(base, exp["assert_response"], body))
-        return out
+        code, body = resp.get("status_code"), resp.get("body")
+        accepted = _is_2xx(code)
+        recs: list[dict[str, Any]] = [{**base, "check": "http_status", "category": None,
+                                       "expected": exp.get("http_status"), "actual": code,
+                                       "actual_class": _status_class(code)}]
+        # bằng chứng response (assert_response) và hậu điều kiện (observed_state)
+        resp_holds = None
+        if isinstance(exp.get("assert_response"), dict):
+            rec, resp_holds = self._eval_assert(exp["assert_response"], body, result, base, "response_body")
+            recs.append(rec)
+        pc_holds, pc_confirms = None, None
+        if isinstance(cstep.get("postcondition"), dict):
+            pc = cstep["postcondition"]
+            pc_confirms = pc.get("confirms")
+            rec, pc_holds = self._eval_assert(pc, self._probe_state(rstep, pc.get("probe")), result, base,
+                                              f"postcondition[{pc.get('probe')}]")
+            recs.append(rec)
+        pre_ok = None
+        if isinstance(cstep.get("precondition"), dict):
+            pre = cstep["precondition"]
+            rec, pre_ok = self._eval_assert(pre, self._probe_state(rstep, pre.get("probe")), result, base,
+                                            f"precondition[{pre.get('probe')}]", initial=result.get("initial_observed_state"))
+            recs.append(rec)
+        concl = self._conclude(exp.get("outcome"), accepted, code, exp, resp_holds, pc_holds, pc_confirms, pre_ok, sev)
+        return recs, concl
 
-    def _check_status(self, base: dict[str, Any], exp: dict[str, Any], category: str, code: Any) -> dict[str, Any]:
-        outcome = exp.get("outcome")
-        expected_codes = exp.get("http_status")
-        rec = {**base, "check": "http_status", "expected": expected_codes, "actual": code,
-               "actual_class": _status_class(code)}
+    @staticmethod
+    def _probe_state(rstep: dict[str, Any], probe: str | None) -> Any:
+        state = rstep.get("observed_state") or {}
+        return state.get(probe) if probe else state
+
+    def _conclude(self, outcome: str | None, accepted: bool, code: Any, exp: dict[str, Any],
+                  resp_holds: bool | None, pc_holds: bool | None, pc_confirms: str | None,
+                  pre_ok: bool | None, sev: str | None) -> dict[str, Any]:
+        def r(status, conf, category=None, severity=sev):
+            return {"status": status, "confidence": conf, "severity": severity, "category": category}
+        if pre_ok is False:
+            return r(INCONCLUSIVE, "LOW", "PRECONDITION_NOT_MET")
+        if outcome == "ACCEPT":  # bước dương: hợp lệ phải được chấp nhận
+            return r(PASS, "HIGH") if accepted else r(INCONCLUSIVE, "MEDIUM", HTTP_STATUS_MISMATCH)
+        if outcome == "ACCEPT_BUT_SANITIZED":
+            if not accepted:
+                return r(INCONCLUSIVE, "LOW", HTTP_STATUS_MISMATCH)
+            if resp_holds is True:
+                return r(PASS, "HIGH")
+            if resp_holds is False:
+                return r(FAIL, "HIGH", MASS_ASSIGNMENT)
+            return r(INCONCLUSIVE, "LOW", MISSING_DATA)
+        if outcome == "REJECT_GRACEFUL":
+            if accepted:
+                return r(FAIL, "HIGH", ACCESS_CONTROL)
+            if isinstance(code, int) and code in (exp.get("http_status") or []):
+                return r(PASS, "HIGH")
+            return r(FAIL, "MEDIUM", "IMPROPER_ERROR_HANDLING", severity="LOW")
         if outcome == "REJECT":
-            # vi phạm = request bị CHẤP NHẬN (2xx) trong khi lẽ ra phải bị từ chối
-            if _is_2xx(code):
-                return {**rec, "status": FAIL, "category": category,
-                        "evidence": f"request lẽ ra phải bị từ chối nhưng server trả HTTP {code} (chấp nhận)"}
-            return {**rec, "status": PASS, "category": None,
-                    "evidence": f"request bị từ chối (HTTP {code}) đúng như mong đợi"}
-        if outcome in ("ACCEPT", "ACCEPT_BUT_SANITIZED"):
-            if _is_2xx(code):
-                return {**rec, "status": PASS, "category": None, "evidence": f"request được chấp nhận (HTTP {code})"}
-            return {**rec, "status": INCONCLUSIVE, "category": HTTP_STATUS_MISMATCH,
-                    "evidence": f"mong đợi được chấp nhận nhưng HTTP {code}; không kết luận thuộc tính bảo mật"}
-        return {**rec, "status": INCONCLUSIVE, "category": UNSUPPORTED,
-                "evidence": f"outcome '{outcome}' chưa được hỗ trợ"}
+            if accepted:
+                harm = self._harm(resp_holds, pc_holds, pc_confirms)
+                if harm == "CONFIRMED":
+                    return r(FAIL, "HIGH")
+                if harm == "REFUTED":
+                    return r(INCONCLUSIVE, "MEDIUM", "ACCEPTED_NO_OBSERVABLE_EFFECT")
+                return r(FAIL, "MEDIUM")  # chấp nhận (control thiếu) nhưng chưa quan sát được tác động
+            # bị từ chối
+            if pc_confirms == "no_change":
+                if pc_holds is True:
+                    return r(PASS, "HIGH")
+                if pc_holds is False:
+                    return r(FAIL, "HIGH", ACCESS_CONTROL)
+            elif pc_confirms == "effect":
+                if pc_holds is True:
+                    return r(FAIL, "HIGH")
+                if pc_holds is False:
+                    return r(PASS, "HIGH")
+            return r(PASS, "MEDIUM")
+        return r(INCONCLUSIVE, "LOW", UNSUPPORTED)
 
-    def _check_response(self, base: dict[str, Any], ar: dict[str, Any], body: Any) -> dict[str, Any]:
-        path, op, value = ar.get("path"), ar.get("op", "=="), ar.get("value")
-        rec = {**base, "check": "response_body", "expr": f"{path} {op} {value!r}", "expected": value}
+    @staticmethod
+    def _harm(resp_holds: bool | None, pc_holds: bool | None, pc_confirms: str | None) -> str:
+        """Khi request được CHẤP NHẬN ở ca REJECT: tác động có hại CONFIRMED / REFUTED / UNOBSERVED."""
+        if resp_holds is not None:
+            return "CONFIRMED" if resp_holds else "REFUTED"
+        if pc_confirms == "effect" and pc_holds is not None:
+            return "CONFIRMED" if pc_holds else "REFUTED"
+        if pc_confirms == "no_change" and pc_holds is not None:
+            return "REFUTED" if pc_holds else "CONFIRMED"  # no_change đúng = không hại; sai = có thay đổi
+        return "UNOBSERVED"
+
+    def _resolve_value(self, spec: dict[str, Any], result: dict[str, Any]) -> Any:
+        """Giá trị so sánh: 'value' tĩnh, hoặc 'value_ref'=$var:<actor>.<biến> lấy từ phiên actor (bid... không bị che)."""
+        if "value_ref" in spec:
+            ref = spec["value_ref"]
+            if isinstance(ref, str) and ref.startswith("$var:"):
+                actor, _, key = ref[len("$var:"):].partition(".")
+                try:
+                    return result.get("actors", {})[actor]["variables"][key]
+                except KeyError:
+                    return _MISSING
+            return ref
+        return spec.get("value")
+
+    def _eval_assert(self, spec: dict[str, Any], doc: Any, result: dict[str, Any], base: dict[str, Any],
+                     check: str, initial: Any = None) -> tuple[dict[str, Any], bool | None]:
+        """Đánh giá {path, op, value|value_ref} trên ``doc``. op present/absent dựa số phần tử khớp.
+        Trả về (bản ghi assertion, holds) với holds True/False/None(không quan sát được)."""
+        path, op = spec.get("path", "$"), spec.get("op", "==")
+        rec = {**base, "check": check, "op": op, "path": path}
+        if doc is None:
+            return {**rec, "status": INCONCLUSIVE, "category": MISSING_DATA, "actual": None,
+                    "evidence": "không quan sát được (probe/response trống)"}, None
+        try:
+            found = jsonpath(doc, path)
+        except Exception as exc:  # noqa: BLE001
+            return {**rec, "status": INCONCLUSIVE, "category": SPEC_ISSUE, "actual": None,
+                    "evidence": f"JSONPath lỗi: {exc}"}, None
+        if op in ("present", "absent"):
+            holds = (len(found) == 0) if op == "absent" else (len(found) > 0)
+            return {**rec, "status": (PASS if holds else FAIL), "category": None, "actual": f"{len(found)} khớp",
+                    "evidence": f"{path}: {len(found)} phần tử khớp ⇒ {op}={holds}"}, holds
+        value = self._resolve_value(spec, result)
+        rec["expected"] = value
+        if value is _MISSING:
+            return {**rec, "status": INCONCLUSIVE, "category": MISSING_DATA, "actual": None,
+                    "evidence": f"không giải được value_ref {spec.get('value_ref')!r}"}, None
         if op not in _OPS:
             return {**rec, "status": INCONCLUSIVE, "category": UNSUPPORTED, "actual": None,
-                    "evidence": f"toán tử '{op}' chưa được hỗ trợ"}
-        try:
-            found = jsonpath(body, path)
-        except Exception as exc:  # noqa: BLE001 - JSONPath sai cú pháp là lỗi spec, không kết luận
-            return {**rec, "status": INCONCLUSIVE, "category": SPEC_ISSUE, "actual": None,
-                    "evidence": f"JSONPath lỗi: {exc}"}
+                    "evidence": f"toán tử '{op}' chưa hỗ trợ"}, None
         if len(found) != 1:
             return {**rec, "status": INCONCLUSIVE, "category": MISSING_DATA, "actual": None,
-                    "evidence": f"{path} khớp {len(found)} giá trị trong response; không kết luận được"}
+                    "evidence": f"{path} khớp {len(found)} giá trị; không kết luận"}, None
         actual = found[0]
-        holds = _OPS[op](actual, value)
-        if holds:
-            return {**rec, "status": PASS, "category": None, "actual": actual,
-                    "evidence": f"{path} = {actual!r} đúng ràng buộc (đã làm sạch)"}
-        return {**rec, "status": FAIL, "category": MASS_ASSIGNMENT, "actual": actual,
-                "evidence": f"{path} = {actual!r}, không thỏa '{op} {value!r}' ⇒ thuộc tính đặc quyền do client đặt được"}
+        holds = bool(_OPS[op](actual, value))
+        return {**rec, "status": (PASS if holds else FAIL), "category": None, "actual": actual,
+                "evidence": f"{path} = {actual!r} {op} {value!r} ⇒ {holds}"}, holds
 
     # --- document --------------------------------------------------------
     def document(self, results: list[dict[str, Any]], hashes: dict[str, str | None]) -> dict[str, Any]:
         by_verdict = Counter(r["verdict"] for r in results)
         faults = [r for r in results if r["fault_detected"]]
+        negatives = [r for r in results if r.get("type") == "NEGATIVE"]
+        controls = [r for r in negatives if r.get("is_control")]
+        by_group: dict[str, dict[str, int]] = {}
+        for r in negatives:
+            g = by_group.setdefault(r.get("fault_group") or "UNSPECIFIED",
+                                    {"total": 0, "FAIL": 0, "PASS": 0, "INCONCLUSIVE": 0, "controls": 0})
+            g["total"] += 1
+            g[r["verdict"]] = g.get(r["verdict"], 0) + 1
+            if r.get("is_control"):
+                g["controls"] += 1
         return {
             "schema_version": SCHEMA_VERSION, "validator": VALIDATOR_NAME,
-            "scope": "đối chiếu steps[].expected (oracle tự mô tả) với response đã ghi; chỉ đọc JSON.",
+            "scope": "đối chiếu steps[].expected + precondition/postcondition (observed_state) với kết quả đã ghi; chỉ đọc JSON.",
             "source": {"test_cases": self.cases.get("generator"), "project": self.cases.get("project"),
                        "hashes": hashes},
             "summary": {
                 "total": len(results), "by_verdict": dict(sorted(by_verdict.items())),
+                "negatives": len(negatives), "controls": len(controls),
+                "controls_passed": sum(1 for r in controls if r["verdict"] == PASS),
                 "faults_detected": len(faults),
+                "by_fault_group": by_group,
+                "by_severity": dict(Counter(r.get("severity") for r in faults if r.get("severity"))),
                 "faults": [{"test_case_id": r["test_case_id"], "challenge": r["juice_shop_challenge"],
-                            "security_rule_ids": r["security_rule_ids"]} for r in faults],
+                            "negative_transition_id": r["negative_transition_id"], "fault_group": r.get("fault_group"),
+                            "violation": (r.get("category")), "severity": r.get("severity"),
+                            "confidence": r.get("confidence"), "security_rule_ids": r["security_rule_ids"]}
+                           for r in faults],
             },
             "results": results,
         }

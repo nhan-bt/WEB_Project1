@@ -1,18 +1,14 @@
-"""Đối chiếu kết quả công cụ với ground truth của Juice Shop và đo recall / precision.
+"""Đối chiếu kết quả công cụ với ground truth Juice Shop và đo độ chính xác (giai đoạn 3).
 
-Ground truth có hai nguồn, script báo cả hai:
-* ``--ground-truth juiceshop/ground_truth.json``: nhãn tay mức THUỘC TÍNH (cái công cụ thực sự kiểm). Nguồn chính để
-  tính recall/precision.
-* ``--challenges-url http://127.0.0.1:3000`` hoặc ``--challenges-file snapshot.json``: cờ ``solved`` của
-  ``GET /api/Challenges`` (độc lập với công cụ, nhưng đo việc HOÀN TẤT chuỗi khai thác — không hẳn trùng thuộc tính).
+Tách BẠCH hai thước đo, không trộn:
+* **Property-level** (nguồn chính): nhãn tay mức thuộc tính trong ``ground_truth.json`` (status ∈ VULNERABLE /
+  NOT_VULNERABLE / UNKNOWN), độc lập với verdict của công cụ. UNKNOWN và các challenge mà công cụ INCONCLUSIVE
+  được báo RIÊNG, không âm thầm bỏ khỏi mẫu số. Confusion TP/TN/FP/FN chỉ trên tập VULNERABLE∪NOT_VULNERABLE mà công
+  cụ kết luận được (FAIL/PASS).
+* **Challenge completion**: cờ ``solved`` của ``GET /api/Challenges`` (đo việc hoàn tất chuỗi khai thác). Chỉ để tham
+  chiếu, KHÔNG dùng làm oracle và KHÔNG suy luận solved=false ⇒ không có lỗ hổng.
 
-Chỉ GỌI MẠNG khi dùng ``--challenges-url`` (đọc, không khai thác). Phần tính toán thuần đọc JSON.
-
-Chạy (sau khi đã chạy executor + assertion_validator)::
-
-    python juiceshop/compare_challenges.py --validation juiceshop/test_validation_results.json \
-        --ground-truth juiceshop/ground_truth.json --challenges-url http://127.0.0.1:3000
-"""
+Chỉ gọi mạng khi dùng ``--challenges-url`` (đọc, không khai thác)."""
 from __future__ import annotations
 
 import argparse
@@ -22,49 +18,70 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+FAIL, PASS, INC = "FAIL", "PASS", "INCONCLUSIVE"
+
 
 def _read_json(path: str | Path) -> Any:
     return json.loads(Path(path).read_bytes().decode("utf-8"))
 
 
 def fetch_challenges(url: str, timeout: float = 10.0) -> list[dict[str, Any]]:
-    with urllib.request.urlopen(url.rstrip("/") + "/api/Challenges", timeout=timeout) as resp:  # noqa: S310 - URL local do người dùng cung cấp
+    with urllib.request.urlopen(url.rstrip("/") + "/api/Challenges", timeout=timeout) as resp:  # noqa: S310
         return json.loads(resp.read().decode("utf-8")).get("data", [])
 
 
 def detections(validation: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """challenge -> gộp mọi test case gắn challenge đó. fault_detected = CÓ ÍT NHẤT MỘT ca FAIL.
-
-    Một challenge có thể có nhiều ca (nhiều vector: ví dụ Manipulate Basket có vector POST bị chặn = ca đối chứng PASS,
-    và vector PUT/DELETE theo item id = lỗi FAIL). Challenge bị coi là phát hiện nếu bất kỳ vector nào là lỗi.
-    """
+    """challenge -> gộp mọi test case gắn challenge đó (fault = có ≥1 FAIL; tool_verdict tổng hợp)."""
     out: dict[str, dict[str, Any]] = {}
     for r in validation.get("results", []):
         name = r.get("juice_shop_challenge")
         if not name:
             continue
-        entry = out.setdefault(name, {"fault_detected": False, "test_case_ids": [], "verdicts": []})
-        entry["fault_detected"] = entry["fault_detected"] or bool(r.get("fault_detected"))
-        entry["test_case_ids"].append(r.get("test_case_id"))
-        entry["verdicts"].append(r.get("verdict"))
+        e = out.setdefault(name, {"fault_detected": False, "test_case_ids": [], "verdicts": []})
+        e["fault_detected"] = e["fault_detected"] or bool(r.get("fault_detected"))
+        e["test_case_ids"].append(r.get("test_case_id"))
+        e["verdicts"].append(r.get("verdict"))
+    for e in out.values():
+        e["tool_verdict"] = FAIL if FAIL in e["verdicts"] else (
+            INC if (INC in e["verdicts"] or not any(v == PASS for v in e["verdicts"])) else PASS)
     return out
 
 
-def _metrics(rows: list[dict[str, Any]], truth_key: str) -> dict[str, Any]:
-    """Confusion + recall/precision/F1 trên các hàng có nhãn ground truth (truth_key)."""
+def _gt_status(label: Any) -> str | None:
+    if not isinstance(label, dict):
+        return None
+    if "status" in label:
+        return label["status"]
+    if "vulnerable" in label:  # tương thích schema cũ
+        return "VULNERABLE" if label["vulnerable"] else "NOT_VULNERABLE"
+    return None
+
+
+def _metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Confusion chỉ trên các challenge có nhãn VULNERABLE/NOT_VULNERABLE VÀ công cụ kết luận được (FAIL/PASS)."""
     tp = fp = fn = tn = 0
-    labelled = [r for r in rows if r.get(truth_key) is not None]
-    for r in labelled:
-        pred, truth = r["fault_detected"], r[truth_key]
-        tp += pred and truth
-        fp += pred and not truth
-        fn += (not pred) and truth
-        tn += (not pred) and (not truth)
+    scored, unknown, inconclusive = [], [], []
+    for r in rows:
+        gt, tv = r["ground_truth_status"], r["tool_verdict"]
+        if gt == "UNKNOWN" or gt is None:
+            unknown.append(r["challenge"])
+            continue
+        if tv == INC:
+            inconclusive.append(r["challenge"])
+            continue
+        scored.append(r["challenge"])
+        fault = tv == FAIL
+        vuln = gt == "VULNERABLE"
+        tp += fault and vuln
+        fp += fault and not vuln
+        fn += (not fault) and vuln
+        tn += (not fault) and not vuln
     recall = tp / (tp + fn) if (tp + fn) else None
     precision = tp / (tp + fp) if (tp + fp) else None
     f1 = (2 * precision * recall / (precision + recall)) if precision and recall else (0.0 if (tp + fp + fn) else None)
-    return {"n": len(labelled), "tp": tp, "fp": fp, "fn": fn, "tn": tn,
-            "recall": recall, "precision": precision, "f1": f1}
+    return {"scored_denominator": len(scored), "scored_challenges": scored,
+            "tp": tp, "tn": tn, "fp": fp, "fn": fn, "recall": recall, "precision": precision, "f1": f1,
+            "excluded_unknown": unknown, "excluded_tool_inconclusive": inconclusive}
 
 
 def build_report(validation: dict[str, Any], ground_truth: dict[str, Any] | None,
@@ -75,43 +92,48 @@ def build_report(validation: dict[str, Any], ground_truth: dict[str, Any] | None
     rows = []
     for name in sorted(det):
         d = det[name]
-        label = gt_labels.get(name)
-        rows.append({
-            "challenge": name, "test_case_ids": d["test_case_ids"], "verdicts": d["verdicts"],
-            "fault_detected": d["fault_detected"],
-            "ground_truth_vulnerable": (label or {}).get("vulnerable") if label is not None else None,
-            "solved_flag": solved.get(name),  # None nếu không có nguồn challenges
-        })
-    report: dict[str, Any] = {"targeted_challenges": len(rows), "rows": rows}
+        rows.append({"challenge": name, "test_case_ids": d["test_case_ids"], "verdicts": d["verdicts"],
+                     "tool_verdict": d["tool_verdict"], "fault_detected": d["fault_detected"],
+                     "ground_truth_status": _gt_status(gt_labels.get(name)),
+                     "solved_flag": solved.get(name)})
+    report: dict[str, Any] = {
+        "targeted_challenges": len(rows),
+        "independent_findings_note": "Lỗi ngoài danh mục challenge (juice_shop_challenge=null) được báo trong "
+                                     "test_validation_results.json/summary.faults, KHÔNG nằm trong confusion theo challenge.",
+        "rows": rows}
     if gt_labels:
-        report["metrics_vs_ground_truth"] = _metrics(rows, "ground_truth_vulnerable")
+        report["property_level"] = _metrics(rows)
     if solved:
-        report["metrics_vs_solved_flag"] = _metrics(rows, "solved_flag")
+        report["challenge_completion"] = {
+            "solved_true": sorted(n for n, s in solved.items() if s and n in det),
+            "solved_false": sorted(n for n, s in solved.items() if not s and n in det),
+            "note": "Tham chiếu; không dùng làm oracle. solved=false KHÔNG đồng nghĩa không có lỗ hổng."}
     return report
 
 
 def _fmt(x: Any) -> str:
-    return "—" if x is None else (f"{x:.2f}" if isinstance(x, float) else ("yes" if x is True else "no" if x is False else str(x)))
+    return "—" if x is None else (f"{x:.2f}" if isinstance(x, float) else str(x))
 
 
 def print_report(report: dict[str, Any]) -> None:
     print(f"Challenge nhắm tới: {report['targeted_challenges']}\n")
-    hdr = f"{'challenge':24} {'verdicts':20} {'fault?':7} {'gtruth':7} {'solved':7}"
+    hdr = f"{'challenge':22} {'tool':12} {'fault?':7} {'ground_truth':14} {'solved':7}"
     print(hdr); print("-" * len(hdr))
     for r in report["rows"]:
-        verdicts = ",".join(dict.fromkeys(r["verdicts"]))  # gộp trùng, giữ thứ tự
-        print(f"{r['challenge']:24} {verdicts:20} {_fmt(r['fault_detected']):7} "
-              f"{_fmt(r['ground_truth_vulnerable']):7} {_fmt(r['solved_flag']):7}")
-    for key, title in (("metrics_vs_ground_truth", "So với ground truth gán nhãn (mức thuộc tính)"),
-                       ("metrics_vs_solved_flag", "So với cờ solved của /api/Challenges (mức chuỗi khai thác)")):
-        m = report.get(key)
-        if not m:
-            continue
-        print(f"\n{title}  (n={m['n']})")
-        print(f"  TP={m['tp']} FP={m['fp']} FN={m['fn']} TN={m['tn']}")
+        print(f"{r['challenge']:22} {r['tool_verdict']:12} {('yes' if r['fault_detected'] else 'no'):7} "
+              f"{str(r['ground_truth_status']):14} {_fmt(r['solved_flag']):7}")
+    m = report.get("property_level")
+    if m:
+        print(f"\n== PROPERTY-LEVEL (mẫu số kết luận được = {m['scored_denominator']}) ==")
+        print(f"  TP={m['tp']} TN={m['tn']} FP={m['fp']} FN={m['fn']}")
         print(f"  recall={_fmt(m['recall'])}  precision={_fmt(m['precision'])}  F1={_fmt(m['f1'])}")
-    if report.get("metrics_vs_solved_flag") and report.get("metrics_vs_ground_truth"):
-        print("\nLưu ý: lệch giữa hai cột là do cờ 'solved' đòi hoàn tất toàn bộ chuỗi khai thác (xem ground_truth.json/caveats).")
+        print(f"  loại trừ UNKNOWN: {m['excluded_unknown'] or '—'}")
+        print(f"  loại trừ công-cụ-INCONCLUSIVE: {m['excluded_tool_inconclusive'] or '—'}")
+    cc = report.get("challenge_completion")
+    if cc:
+        print(f"\n== CHALLENGE COMPLETION (/api/Challenges, chỉ tham chiếu) ==")
+        print(f"  solved=true : {cc['solved_true'] or '—'}")
+        print(f"  solved=false: {cc['solved_false'] or '—'}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -119,8 +141,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--validation", default="juiceshop/test_validation_results.json")
     p.add_argument("--ground-truth", default="juiceshop/ground_truth.json")
     p.add_argument("--challenges-url", default=None, help="vd http://127.0.0.1:3000 (gọi GET /api/Challenges)")
-    p.add_argument("--challenges-file", default=None, help="snapshot JSON của /api/Challenges (thay cho --challenges-url)")
-    p.add_argument("--output", default=None, help="ghi báo cáo JSON (tùy chọn)")
+    p.add_argument("--challenges-file", default=None, help="snapshot JSON của /api/Challenges")
+    p.add_argument("--output", default=None)
     args = p.parse_args(argv)
     try:
         validation = _read_json(args.validation)

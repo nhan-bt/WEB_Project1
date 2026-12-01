@@ -54,7 +54,7 @@ class TestRejectOutcome:
         r = result("T", [sent(1, 200, {"data": {"Products": [{"BasketItem": {"quantity": 2}}]}})])
         out = run_one(c, r)
         assert out["verdict"] == FAIL and out["fault_detected"] is True
-        assert out["assertions"][0]["category"] == "ACCESS_CONTROL_VIOLATION"
+        assert out["confidence"] == "MEDIUM"  # chấp nhận (control thiếu) nhưng chưa có postcondition xác minh tác động
 
     def test_rejected_is_pass_no_fault(self):
         c = case("T", [{"step_no": 1, "kind": "negative_transition", "expected": REJECT, "request": {}}])
@@ -72,8 +72,9 @@ class TestSanitizeOutcome:
         c = case("T", [{"step_no": 1, "kind": "negative_transition", "expected": SANITIZE, "request": {}}])
         out = run_one(c, result("T", [sent(1, 201, {"data": {"role": "admin"}})]))
         assert out["verdict"] == FAIL and out["fault_detected"] is True
+        assert out["category"] == "MASS_ASSIGNMENT_VIOLATION" and out["confidence"] == "HIGH"
         body = [a for a in out["assertions"] if a["check"] == "response_body"][0]
-        assert body["actual"] == "admin" and body["category"] == "MASS_ASSIGNMENT_VIOLATION"
+        assert body["actual"] == "admin" and body["status"] == FAIL
 
     def test_role_forced_customer_is_pass(self):
         c = case("T", [{"step_no": 1, "kind": "negative_transition", "expected": SANITIZE, "request": {}}])
@@ -162,7 +163,7 @@ class TestEndToEndOnCapturedFiles:
 
     def test_captured_juiceshop_results(self):
         doc = validate_files(ROOT / "juiceshop" / "test_cases.json", ROOT / "juiceshop" / "test_execution_results.json")
-        assert doc["summary"]["faults_detected"] == 6  # 3 challenge có tên + 2 BOLA item-id + 1 checkout rỗng
+        assert doc["summary"]["faults_detected"] == 8  # 3 challenge có tên + 2 BOLA item-id + checkout rỗng + 2 vòng đời (500)
         named = {f["challenge"] for f in doc["summary"]["faults"] if f["challenge"]}
         assert named == {"View Basket", "Payback Time", "Admin Registration"}
 
@@ -173,5 +174,5 @@ class TestEndToEndOnCapturedFiles:
                    "--output", str(out), "--fail-on-fault"])
         assert rc == 1  # có FAIL
         doc = json.loads(out.read_text(encoding="utf-8"))
-        assert doc["summary"]["faults_detected"] == 6
-        assert "faults_detected=6" in capsys.readouterr().out
+        assert doc["summary"]["faults_detected"] == 8
+        assert "faults_detected=8" in capsys.readouterr().out

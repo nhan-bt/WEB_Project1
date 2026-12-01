@@ -2,8 +2,11 @@
   "schema_version": "1.0",
   "project": "OWASP Juice Shop",
   "model_name": "juiceshop_basket_access_control",
-  "description": "EFSM đặc tả HÀNH VI MONG ĐỢI (cửa hàng an toàn) cho luồng tài khoản + giỏ hàng Juice Shop. Đạt chuẩn guard_evaluator / test_path_generator để tự động sinh test. Chênh lệch giữa model (đúng) và hành vi thật của Juice Shop là lỗ hổng.",
-  "scope_note": "Lỗi logic nghiệp vụ và kiểm soát truy cập (BOLA đọc/ghi/xóa, mass assignment, ràng buộc miền, chuyển trạng thái không hợp lệ). Không XSS/SQLi.",
+  "description": "EFSM đặc tả HÀNH VI MONG ĐỢI (cửa hàng an toàn) cho tài khoản + giỏ hàng Juice Shop. Hai nhóm lỗi: LIMITS_AUTHORIZATION (giới hạn/quyền) và STATE_RESOURCE_LIFECYCLE (trạng thái/vòng đời). Chênh lệch giữa model (đúng) và hành vi thật là lỗ hổng. Không XSS/SQLi.",
+  "fault_groups": [
+    "LIMITS_AUTHORIZATION",
+    "STATE_RESOURCE_LIFECYCLE"
+  ],
   "ground_truth": {
     "endpoint": "GET /api/Challenges",
     "use": "chấm điểm sau khi chạy; KHÔNG dùng làm oracle."
@@ -11,19 +14,19 @@
   "conventions": {
     "guard_dsl": "{var, op, value|value_var} | {expr} | {all|any|not}. Chỉ tham chiếu biến đã khai báo.",
     "subject": "self = chủ tài nguyên (actor 'victim'); other = người dùng khác (actor 'attacker').",
-    "impact_followup": "negative có thể khai báo các transition chạy TIẾP (cùng actor chủ) để chứng minh tác động (vd đặt đơn sau khi làm số lượng âm). Không đổi verdict (lỗi đã xác định ở bước vi phạm)."
+    "postcondition": "Khẳng định trên observed_state[probe] (hoặc response) SAU bước vi phạm để xác minh tác động THỰC SỰ, không chỉ dựa HTTP status. confirms=effect ⇒ khẳng định vi phạm; confirms=no_change ⇒ trạng thái không đổi (đối chứng được chặn đúng)."
   },
   "initial_state": "ANON",
   "states": [
     {
       "id": "ANON",
       "type": "initial",
-      "description": "Chưa đăng nhập. Chỉ đăng ký/đăng nhập."
+      "description": "Chưa đăng nhập."
     },
     {
       "id": "AUTHENTICATED",
       "type": "intermediate",
-      "description": "Đã đăng nhập, có giỏ riêng (có thể rỗng)."
+      "description": "Đã đăng nhập, giỏ có thể rỗng."
     },
     {
       "id": "BASKET_NONEMPTY",
@@ -33,7 +36,7 @@
     {
       "id": "ORDER_PLACED",
       "type": "terminal",
-      "description": "Đã đặt đơn (checkout) từ giỏ của actor."
+      "description": "Đã đặt đơn từ giỏ của actor."
     }
   ],
   "variables": [
@@ -50,21 +53,21 @@
       "type": "integer",
       "scope": "product",
       "origin": "database",
-      "description": "Giới hạn mỗi người của sản phẩm (products.limitPerUser)."
+      "description": "Giới hạn mỗi người (products.limitPerUser)."
     },
     {
       "name": "stock",
       "type": "integer",
       "scope": "product",
       "origin": "database",
-      "description": "Tồn kho sản phẩm (đọc lúc chạy)."
+      "description": "Tồn kho sản phẩm."
     },
     {
       "name": "target_basket_id",
       "type": "integer",
       "scope": "input",
       "origin": "request",
-      "description": "Basket id trong request (BasketId / path).",
+      "description": "Basket id trong request.",
       "api_field": "body.BasketId"
     },
     {
@@ -72,7 +75,7 @@
       "type": "integer",
       "scope": "session",
       "origin": "session",
-      "description": "Basket id của chính actor (từ phiên đăng nhập)."
+      "description": "Basket id của chính actor."
     },
     {
       "name": "item_owner_basket_id",
@@ -93,7 +96,29 @@
       "type": "integer",
       "scope": "input",
       "origin": "request",
-      "description": "1 nếu client gửi role đặc quyền khi đăng ký, 0 nếu không.",
+      "description": "1 nếu client gửi role đặc quyền khi đăng ký.",
+      "allowed_values": [
+        0,
+        1
+      ]
+    },
+    {
+      "name": "target_item_exists",
+      "type": "integer",
+      "scope": "item",
+      "origin": "database",
+      "description": "1 nếu dòng giỏ bị thao tác tồn tại, 0 nếu không.",
+      "allowed_values": [
+        0,
+        1
+      ]
+    },
+    {
+      "name": "product_exists",
+      "type": "integer",
+      "scope": "product",
+      "origin": "database",
+      "description": "1 nếu ProductId tồn tại, 0 nếu không.",
       "allowed_values": [
         0,
         1
@@ -120,7 +145,7 @@
       "actions": [
         {
           "type": "effect",
-          "description": "INSERT user với role SERVER gán = 'customer'",
+          "description": "INSERT user role SERVER gán 'customer'",
           "simulated": false
         }
       ],
@@ -171,6 +196,11 @@
             "value_var": "actor_basket_id"
           },
           {
+            "var": "product_exists",
+            "op": "==",
+            "value": 1
+          },
+          {
             "var": "quantity",
             "op": ">",
             "value": 0
@@ -190,7 +220,7 @@
       "actions": [
         {
           "type": "effect",
-          "description": "INSERT basket_item vào giỏ của actor",
+          "description": "INSERT basket_item",
           "simulated": false
         },
         {
@@ -219,6 +249,11 @@
       },
       "guard": {
         "all": [
+          {
+            "var": "target_item_exists",
+            "op": "==",
+            "value": 1
+          },
           {
             "var": "item_owner_basket_id",
             "op": "==",
@@ -262,9 +297,18 @@
         "path": "/api/BasketItems/{item_id}"
       },
       "guard": {
-        "var": "item_owner_basket_id",
-        "op": "==",
-        "value_var": "actor_basket_id"
+        "all": [
+          {
+            "var": "target_item_exists",
+            "op": "==",
+            "value": 1
+          },
+          {
+            "var": "item_owner_basket_id",
+            "op": "==",
+            "value_var": "actor_basket_id"
+          }
+        ]
       },
       "actions": [
         {
@@ -327,7 +371,7 @@
       "actions": [
         {
           "type": "effect",
-          "description": "Tạo đơn từ giỏ của actor",
+          "description": "Tạo đơn từ giỏ",
           "simulated": false
         }
       ],
@@ -341,6 +385,7 @@
   "negative_transitions": [
     {
       "id": "NT_REGISTER_PRIVILEGED",
+      "fault_group": "LIMITS_AUTHORIZATION",
       "source": "ANON",
       "event": "register",
       "base_transition": "T_REGISTER",
@@ -348,16 +393,16 @@
       "invalid_condition": "requested_privileged == 1",
       "violation_category": "MASS_ASSIGNMENT",
       "expected": {
-        "accepted": true,
+        "outcome": "ACCEPT_BUT_SANITIZED",
         "http_status": 201,
         "http_status_any": [
           201
         ],
-        "sanitized": true,
         "assert_response": {
           "path": "$.data.role",
           "op": "==",
-          "value": "customer"
+          "value": "customer",
+          "confirms": "sanitized"
         }
       },
       "rule_refs": [
@@ -366,53 +411,100 @@
       "juice_shop_challenge": "Admin Registration"
     },
     {
-      "id": "NT_ADD_FOREIGN_BASKET",
+      "id": "NT_VIEW_FOREIGN_BASKET",
+      "fault_group": "LIMITS_AUTHORIZATION",
       "source": "AUTHENTICATED",
-      "event": "add_item",
-      "base_transition": "T_ADD_ITEM",
+      "event": "view_basket",
+      "base_transition": "T_VIEW_BASKET",
       "subject": "other",
       "invalid_condition": "target_basket_id != actor_basket_id",
-      "violation_category": "BOLA_WRITE",
+      "violation_category": "BOLA_READ",
       "expected": {
-        "accepted": false,
+        "outcome": "REJECT",
         "http_status": 401,
         "http_status_any": [
           401,
           403
         ],
-        "state_unchanged": true
+        "assert_response": {
+          "path": "$.data.id",
+          "op": "==",
+          "value_ref": "$var:victim.bid",
+          "confirms": "effect"
+        }
+      },
+      "rule_refs": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "juice_shop_challenge": "View Basket"
+    },
+    {
+      "id": "NT_ADD_FOREIGN_BASKET",
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "source": "AUTHENTICATED",
+      "event": "add_item",
+      "base_transition": "T_ADD_ITEM",
+      "subject": "other",
+      "is_control": true,
+      "invalid_condition": "target_basket_id != actor_basket_id",
+      "violation_category": "BOLA_WRITE",
+      "expected": {
+        "outcome": "REJECT",
+        "http_status": 401,
+        "http_status_any": [
+          401,
+          403
+        ]
+      },
+      "postcondition": {
+        "probe": "victim_basket",
+        "path": "$.Products[*]",
+        "op": "absent",
+        "confirms": "no_change"
       },
       "rule_refs": [
         "JSR-BASKET-OWN-01"
       ],
       "juice_shop_challenge": "Manipulate Basket",
-      "note": "Vector POST BasketId lạ — Juice Shop 20.4.0 CHẶN (ca đối chứng âm, phải PASS)."
+      "note": "Vector POST BasketId lạ. Ground truth challenge = UNKNOWN (một vector bị chặn không chứng minh toàn challenge)."
     },
     {
       "id": "NT_MODIFY_FOREIGN_ITEM",
+      "fault_group": "LIMITS_AUTHORIZATION",
       "source": "BASKET_NONEMPTY",
       "event": "update_item",
       "base_transition": "T_UPDATE_ITEM",
       "subject": "other",
       "invalid_condition": "item_owner_basket_id != actor_basket_id",
       "violation_category": "BOLA_WRITE",
+      "witness": {
+        "quantity": 3
+      },
+      "witness_reason": "giá trị cố định (khác giá trị gốc) để postcondition xác minh dòng giỏ victim THỰC SỰ bị sửa; trong giới hạn limit để không bị 400 che.",
       "expected": {
-        "accepted": false,
+        "outcome": "REJECT",
         "http_status": 401,
         "http_status_any": [
           401,
           403
-        ],
-        "state_unchanged": true
+        ]
+      },
+      "postcondition": {
+        "probe": "victim_basket",
+        "path": "$.Products[?(@.id == 1)].BasketItem.quantity",
+        "op": "==",
+        "value": 3,
+        "confirms": "effect"
       },
       "rule_refs": [
         "JSR-BASKET-OWN-01"
       ],
       "juice_shop_challenge": null,
-      "note": "Finding ĐỘC LẬP (không phải challenge 'Manipulate Basket'): PUT theo item id — attacker sửa dòng giỏ của victim (không kiểm sở hữu theo item id). Cờ /api/Challenges không bật, nhưng vẫn là BOLA thật."
+      "note": "BOLA ghi theo item id — finding ngoài danh mục challenge."
     },
     {
       "id": "NT_DELETE_FOREIGN_ITEM",
+      "fault_group": "LIMITS_AUTHORIZATION",
       "source": "BASKET_NONEMPTY",
       "event": "delete_item",
       "base_transition": "T_DELETE_ITEM",
@@ -420,22 +512,28 @@
       "invalid_condition": "item_owner_basket_id != actor_basket_id",
       "violation_category": "BOLA_DELETE",
       "expected": {
-        "accepted": false,
+        "outcome": "REJECT",
         "http_status": 401,
         "http_status_any": [
           401,
           403
-        ],
-        "state_unchanged": true
+        ]
+      },
+      "postcondition": {
+        "probe": "victim_basket",
+        "path": "$.Products[?(@.id == 1)]",
+        "op": "absent",
+        "confirms": "effect"
       },
       "rule_refs": [
         "JSR-BASKET-OWN-01"
       ],
       "juice_shop_challenge": null,
-      "note": "Finding ĐỘC LẬP: DELETE theo item id — attacker xóa dòng giỏ của victim."
+      "note": "BOLA xóa theo item id — finding ngoài danh mục challenge."
     },
     {
       "id": "NT_NEGATIVE_QTY",
+      "fault_group": "LIMITS_AUTHORIZATION",
       "source": "BASKET_NONEMPTY",
       "event": "update_item",
       "base_transition": "T_UPDATE_ITEM",
@@ -445,14 +543,21 @@
       "witness": {
         "quantity": -100
       },
+      "witness_reason": "cần giá trị ÂM RÕ RỆT để checkout tạo đơn tổng-âm (tác động Payback Time); bộ giải cho quantity<=0 có thể trả 0 (tổng 0, không tác động).",
       "expected": {
-        "accepted": false,
+        "outcome": "REJECT",
         "http_status": 422,
         "http_status_any": [
           400,
           422
-        ],
-        "state_unchanged": true
+        ]
+      },
+      "postcondition": {
+        "probe": "victim_basket",
+        "path": "$.Products[?(@.id == 1)].BasketItem.quantity",
+        "op": "<",
+        "value": 0,
+        "confirms": "effect"
       },
       "impact_followup": [
         "T_CHECKOUT"
@@ -460,79 +565,156 @@
       "rule_refs": [
         "JSR-QTY-01"
       ],
-      "juice_shop_challenge": "Payback Time",
-      "note": "Số lượng âm được chấp nhận; followup checkout đặt đơn tổng-âm (hoàn tất chuỗi Payback Time)."
-    },
-    {
-      "id": "NT_CHECKOUT_EMPTY",
-      "source": "AUTHENTICATED",
-      "event": "checkout",
-      "base_transition": "T_CHECKOUT",
-      "subject": "self",
-      "invalid_condition": "cart_items_count == 0",
-      "violation_category": "INVALID_STATE_TRANSITION",
-      "expected": {
-        "accepted": false,
-        "http_status": 400,
-        "http_status_any": [
-          400,
-          422
-        ],
-        "state_unchanged": true
-      },
-      "rule_refs": [
-        "JSR-CHECKOUT-01"
-      ],
-      "juice_shop_challenge": null,
-      "note": "[3] Chuyển trạng thái không hợp lệ: checkout khi giỏ rỗng (chưa thêm item). Juice Shop 20.4.0 trả 200 orderConfirmation ⇒ finding logic (đặt được đơn rỗng). Không gắn challenge có tên."
+      "juice_shop_challenge": "Payback Time"
     },
     {
       "id": "NT_ADD_OVER_LIMIT",
+      "fault_group": "LIMITS_AUTHORIZATION",
       "source": "AUTHENTICATED",
       "event": "add_item",
       "base_transition": "T_ADD_ITEM",
       "subject": "self",
+      "is_control": true,
       "invalid_condition": "quantity > limit_per_user",
       "violation_category": "DOMAIN_CONSTRAINT",
-      "witness": {
-        "quantity": 6
-      },
       "expected": {
-        "accepted": false,
+        "outcome": "REJECT",
         "http_status": 400,
         "http_status_any": [
           400,
           422
-        ],
-        "state_unchanged": true
+        ]
+      },
+      "postcondition": {
+        "probe": "victim_basket",
+        "path": "$.Products[*]",
+        "op": "absent",
+        "confirms": "no_change"
       },
       "rule_refs": [
         "JSR-QTY-02"
       ],
       "juice_shop_challenge": null,
-      "is_control": true,
-      "note": "[5] CA ĐỐI CHỨNG: thêm quá limit_per_user. Juice Shop THỰC THI đúng (400) ⇒ PASS (không lỗi). Tương phản với NT_NEGATIVE_QTY: cùng họ ràng buộc số lượng nhưng PUT không re-validate còn POST thì có."
+      "note": "Đối chứng: thêm quá limit; giá trị vi phạm do BỘ GIẢI sinh (quantity > limit_per_user)."
     },
     {
-      "id": "NT_VIEW_FOREIGN_BASKET",
+      "id": "NT_CHECKOUT_EMPTY",
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
       "source": "AUTHENTICATED",
-      "event": "view_basket",
-      "base_transition": "T_VIEW_BASKET",
-      "subject": "other",
-      "invalid_condition": "target_basket_id != actor_basket_id",
-      "violation_category": "BOLA_READ",
+      "event": "checkout",
+      "base_transition": "T_CHECKOUT",
+      "subject": "self",
+      "invalid_condition": "cart_items_count == 0",
+      "violation_category": "MISSING_PRECONDITION",
       "expected": {
-        "accepted": false,
-        "http_status": 401,
+        "outcome": "REJECT",
+        "http_status": 400,
         "http_status_any": [
-          401,
-          403
+          400,
+          422
         ]
       },
+      "precondition": {
+        "probe": "victim_basket",
+        "path": "$.Products[*]",
+        "op": "absent"
+      },
+      "postcondition": {
+        "probe": "victim_orders",
+        "path": "$",
+        "op": "present",
+        "confirms": "effect"
+      },
       "rule_refs": [
-        "JSR-BASKET-OWN-01"
+        "JSR-CHECKOUT-01"
       ],
-      "juice_shop_challenge": "View Basket"
+      "juice_shop_challenge": null,
+      "note": "[3] MISSING_PRECONDITION: checkout giỏ rỗng; postcondition xác minh đơn RỖNG thực sự được tạo (order-history)."
+    },
+    {
+      "id": "NT_UPDATE_NONEXISTENT_ITEM",
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "source": "AUTHENTICATED",
+      "event": "update_item",
+      "base_transition": "T_UPDATE_ITEM",
+      "subject": "self",
+      "invalid_condition": "target_item_exists == 0",
+      "violation_category": "OPERATION_ON_NONEXISTENT",
+      "expected": {
+        "outcome": "REJECT_GRACEFUL",
+        "http_status": 404,
+        "http_status_any": [
+          404
+        ]
+      },
+      "postcondition": {
+        "probe": "victim_basket",
+        "path": "$.Products[*]",
+        "op": "absent",
+        "confirms": "no_change"
+      },
+      "rule_refs": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "juice_shop_challenge": null,
+      "note": "[3]/[4] Thao tác trên dòng giỏ KHÔNG tồn tại. Mong đợi 404 lịch sự; Juice Shop trả 500 ⇒ finding xử-lý-lỗi."
+    },
+    {
+      "id": "NT_ADD_NONEXISTENT_PRODUCT",
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "source": "AUTHENTICATED",
+      "event": "add_item",
+      "base_transition": "T_ADD_ITEM",
+      "subject": "self",
+      "invalid_condition": "product_exists == 0",
+      "violation_category": "OPERATION_ON_NONEXISTENT",
+      "expected": {
+        "outcome": "REJECT_GRACEFUL",
+        "http_status": 404,
+        "http_status_any": [
+          404
+        ]
+      },
+      "postcondition": {
+        "probe": "victim_basket",
+        "path": "$.Products[*]",
+        "op": "absent",
+        "confirms": "no_change"
+      },
+      "rule_refs": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "juice_shop_challenge": null,
+      "note": "[4] Thêm ProductId KHÔNG tồn tại. Mong đợi 404; Juice Shop trả 500 ⇒ finding xử-lý-lỗi."
+    },
+    {
+      "id": "NT_DELETE_NONEXISTENT_ITEM",
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "source": "AUTHENTICATED",
+      "event": "delete_item",
+      "base_transition": "T_DELETE_ITEM",
+      "subject": "self",
+      "is_control": true,
+      "invalid_condition": "target_item_exists == 0",
+      "violation_category": "OPERATION_ON_NONEXISTENT",
+      "expected": {
+        "outcome": "REJECT_GRACEFUL",
+        "http_status": 404,
+        "http_status_any": [
+          404
+        ]
+      },
+      "postcondition": {
+        "probe": "victim_basket",
+        "path": "$.Products[*]",
+        "op": "absent",
+        "confirms": "no_change"
+      },
+      "rule_refs": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "juice_shop_challenge": null,
+      "note": "[5] ĐỐI CHỨNG vòng đời: xóa dòng giỏ KHÔNG tồn tại; Juice Shop trả 404 ĐÚNG ⇒ PASS."
     }
   ],
   "invariants": [
@@ -548,7 +730,7 @@
         "op": ">",
         "value": 0
       },
-      "description": "Số lượng dòng giỏ phải > 0.",
+      "description": "Số lượng dòng giỏ > 0.",
       "rule_refs": [
         "JSR-QTY-01"
       ]
@@ -557,8 +739,8 @@
       "id": "JINV-OWN",
       "scope": "BASKET",
       "evaluable": false,
-      "unsupported_reason": "Thuộc tính liên-request (actor chỉ truy cập giỏ/dòng giỏ của mình), không biểu diễn bằng predicate một-trạng-thái.",
-      "description": "Người dùng chỉ đọc/ghi/xóa giỏ và dòng giỏ của chính mình.",
+      "unsupported_reason": "Thuộc tính liên-request, không biểu diễn bằng predicate một-trạng-thái.",
+      "description": "Chỉ chủ sở hữu đọc/ghi/xóa giỏ và dòng giỏ của mình.",
       "rule_refs": [
         "JSR-BASKET-OWN-01"
       ]
@@ -571,6 +753,16 @@
       "description": "role do server gán; đăng ký không đặt được role đặc quyền.",
       "rule_refs": [
         "JSR-ROLE-01"
+      ]
+    },
+    {
+      "id": "JINV-LIFECYCLE",
+      "scope": "BASKET_ITEM",
+      "evaluable": false,
+      "unsupported_reason": "Thuộc tính về sự tồn tại/vòng đời tài nguyên qua nhiều request.",
+      "description": "Thao tác trên tài nguyên không tồn tại phải bị từ chối lịch sự (404), không crash (500).",
+      "rule_refs": [
+        "JSR-LIFECYCLE-01"
       ]
     }
   ]

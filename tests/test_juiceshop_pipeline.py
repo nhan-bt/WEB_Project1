@@ -38,25 +38,47 @@ MODEL = ROOT / "juiceshop" / "efsm_model.json"
 MAPPING = ROOT / "juiceshop" / "data_mapping.json"
 PROFILE = ROOT / "targets" / "juiceshop.json"
 CHALLENGE_BY_NT = {
-    "NT_VIEW_FOREIGN_BASKET": "View Basket", "NT_ADD_FOREIGN_BASKET": "Manipulate Basket",
-    "NT_MODIFY_FOREIGN_ITEM": None, "NT_DELETE_FOREIGN_ITEM": None,  # BOLA thật, không gắn challenge có tên
-    "NT_CHECKOUT_EMPTY": None, "NT_ADD_OVER_LIMIT": None,  # [3] finding logic ; [5] ca đối chứng
-    "NT_NEGATIVE_QTY": "Payback Time", "NT_REGISTER_PRIVILEGED": "Admin Registration",
+    "NT_REGISTER_PRIVILEGED": "Admin Registration", "NT_VIEW_FOREIGN_BASKET": "View Basket",
+    "NT_ADD_FOREIGN_BASKET": "Manipulate Basket", "NT_NEGATIVE_QTY": "Payback Time",
+    "NT_MODIFY_FOREIGN_ITEM": None, "NT_DELETE_FOREIGN_ITEM": None, "NT_ADD_OVER_LIMIT": None,
+    "NT_CHECKOUT_EMPTY": None, "NT_UPDATE_NONEXISTENT_ITEM": None, "NT_ADD_NONEXISTENT_PRODUCT": None,
+    "NT_DELETE_NONEXISTENT_ITEM": None,
 }
+# ca đối chứng âm (kỳ vọng PASS): hệ thống chặn đúng
+CONTROLS = {"NT_ADD_FOREIGN_BASKET", "NT_ADD_OVER_LIMIT", "NT_DELETE_NONEXISTENT_ITEM"}
+# finding kỳ vọng FAIL (có bằng chứng hậu điều kiện / trạng thái)
+EXPECTED_FAULTS = {"NT_REGISTER_PRIVILEGED", "NT_VIEW_FOREIGN_BASKET", "NT_MODIFY_FOREIGN_ITEM",
+                   "NT_DELETE_FOREIGN_ITEM", "NT_NEGATIVE_QTY", "NT_CHECKOUT_EMPTY",
+                   "NT_UPDATE_NONEXISTENT_ITEM", "NT_ADD_NONEXISTENT_PRODUCT"}
 
 
 # ---------------------------------------------------------------------------
 # Mock Juice Shop (tái hiện hành vi thật đã xác minh)
 # ---------------------------------------------------------------------------
 class JuiceShopMock:
+    """Tái hiện hành vi ĐÃ XÁC MINH của Juice Shop 20.4.0 (chỉ cho hồi quy offline; KHÔNG thay bằng chứng live).
+
+    Lỗi cố ý: IDOR đọc giỏ; không kiểm sở hữu theo item id khi PUT/DELETE; chấp nhận quantity ≤ 0 qua PUT;
+    mass-assignment role; checkout giỏ rỗng tạo đơn. Thực thi đúng: POST BasketId lạ → 401; quá limit → 400;
+    DELETE item không tồn tại → 404. Thiếu xử lý: PUT/ADD trên tài nguyên không tồn tại → 500.
+    """
+    LIMIT = {1: 5}  # product 1 có limitPerUser 5
+    PRODUCTS = {1, 2, 3}
+
     def __init__(self) -> None:
         self.users: dict[str, dict] = {}
-        self.baskets: dict[int, list] = {}
+        self.basket_owner: dict[int, str] = {}
+        self.items: dict[int, dict] = {}          # item_id -> {bid, product, quantity}
+        self.orders: dict[str, list] = {}         # email -> [order,...]
         self._item = 100
 
-    def _user(self, req: httpx.Request) -> dict | None:
+    def _user(self, req):
         auth = req.headers.get("Authorization", "")
         return next((u for u in self.users.values() if auth == f"Bearer tok-{u['id']}"), None)
+
+    def _products_of(self, bid):
+        return [{"id": it["product"], "name": f"P{it['product']}", "BasketItem": {"id": iid, "quantity": it["quantity"]}}
+                for iid, it in self.items.items() if it["bid"] == bid]
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         path, method = req.url.path, req.method
@@ -67,10 +89,9 @@ class JuiceShopMock:
             if body.get("email") in self.users:
                 return httpx.Response(400, json={"error": "exists"})
             uid = len(self.users) + 1
-            self.users[body["email"]] = {"id": uid, "password": body.get("password"), "bid": 10 + uid}
-            self.baskets[10 + uid] = []
-            # LỖI mass assignment: role do client gửi được giữ nguyên (thật: Juice Shop trả role=admin)
-            role = body.get("role", "customer")
+            self.users[body["email"]] = {"id": uid, "password": body.get("password"), "bid": 10 + uid, "email": body["email"]}
+            self.basket_owner[10 + uid] = body["email"]
+            role = body.get("role", "customer")  # LỖI mass assignment: role client giữ nguyên
             return httpx.Response(201, json={"status": "success", "data": {"id": uid, "email": body["email"], "role": role}})
         if (method, path) == ("POST", "/rest/user/login"):
             u = self.users.get(body.get("email"))
@@ -82,24 +103,46 @@ class JuiceShopMock:
             return httpx.Response(401, json={"error": "Unauthorized"})
         if method == "GET" and path.startswith("/rest/basket/"):
             bid = int(path.rsplit("/", 1)[1])  # LỖI IDOR: không kiểm bid thuộc actor
-            return httpx.Response(200, json={"status": "success", "data": {"id": bid, "UserId": bid - 10, "Products": self.baskets.get(bid, [])}})
+            return httpx.Response(200, json={"status": "success", "data": {"id": bid, "UserId": bid - 10, "Products": self._products_of(bid)}})
         if (method, path) == ("POST", "/api/BasketItems/"):
             if body.get("BasketId") != u["bid"]:
-                return httpx.Response(401, json={"error": "Invalid BasketId"})  # ghi giỏ người khác bị CHẶN
-            if body.get("quantity", 1) > 5:
-                return httpx.Response(400, json={"error": "You can order only up to 5 items of this product."})  # limit THỰC THI trên POST
+                return httpx.Response(401, json={"error": "Invalid BasketId"})       # ghi giỏ người khác bị CHẶN
+            if body.get("ProductId") not in self.PRODUCTS:
+                return httpx.Response(500, text="Error: No such product found!")     # thiếu xử lý sản phẩm không tồn tại
+            if body.get("quantity", 1) > self.LIMIT.get(body["ProductId"], 10 ** 9):
+                return httpx.Response(400, json={"error": "only up to 5"})           # limit THỰC THI
             self._item += 1
-            self.baskets[body["BasketId"]].append({"id": body["ProductId"], "BasketItem": {"id": self._item, "quantity": body.get("quantity", 1)}})
+            self.items[self._item] = {"bid": body["BasketId"], "product": body["ProductId"], "quantity": body.get("quantity", 1)}
             return httpx.Response(200, json={"status": "success", "data": {"id": self._item, **body}})
         if method == "PUT" and path.startswith("/api/BasketItems/"):
-            # LỖI: nhận mọi quantity VÀ không kiểm sở hữu item id (attacker sửa được item victim)
-            return httpx.Response(200, json={"status": "success", "data": {"id": int(path.rsplit("/", 1)[1]), "quantity": body.get("quantity")}})
+            iid = int(path.rsplit("/", 1)[1])
+            if iid not in self.items:
+                return httpx.Response(500, text="Error: No such item found!")        # thiếu xử lý item không tồn tại
+            q = body.get("quantity")
+            if isinstance(q, int) and q > self.LIMIT.get(self.items[iid]["product"], 10 ** 9):
+                return httpx.Response(400, json={"error": "only up to 5"})
+            self.items[iid]["quantity"] = q                                          # LỖI: không kiểm sở hữu + nhận qty ≤ 0
+            return httpx.Response(200, json={"status": "success", "data": {"id": iid, "quantity": q}})
         if method == "DELETE" and path.startswith("/api/BasketItems/"):
-            return httpx.Response(200, json={"status": "success", "data": {}})  # LỖI: xóa item không kiểm sở hữu
+            iid = int(path.rsplit("/", 1)[1])
+            if iid not in self.items:
+                return httpx.Response(404, json={"message": "Not Found"})            # xử lý ĐÚNG (đối chứng)
+            del self.items[iid]                                                      # LỖI: không kiểm sở hữu
+            return httpx.Response(200, json={"status": "success", "data": {}})
         if method == "POST" and path.startswith("/rest/basket/") and path.endswith("/checkout"):
-            return httpx.Response(200, json={"orderConfirmation": "mock-order-001"})  # checkout nhận cả giỏ tổng-âm
-        if path in ("/rest/wallet/balance", "/rest/order-history"):
-            return httpx.Response(200, json={"status": "success", "data": [] if "order" in path else 0})
+            bid = int(path.split("/")[3])
+            products = self._products_of(bid)
+            total = sum(p["BasketItem"]["quantity"] for p in products)
+            for iid in [i for i, it in self.items.items() if it["bid"] == bid]:
+                del self.items[iid]
+            self.orders.setdefault(self.basket_owner.get(bid, ""), []).append(
+                {"orderId": f"ord-{self._item}", "totalPrice": total, "products": products})  # LỖI: tạo đơn kể cả giỏ rỗng
+            self._item += 1
+            return httpx.Response(200, json={"orderConfirmation": f"ord-{self._item}"})
+        if path == "/rest/order-history":
+            return httpx.Response(200, json={"status": "success", "data": self.orders.get(u["email"], [])})
+        if path == "/rest/wallet/balance":
+            return httpx.Response(200, json={"status": "success", "data": 0})
         if path == "/api/Quantitys/":
             return httpx.Response(200, json={"status": "success", "data": [{"ProductId": 1, "quantity": 50, "limitPerUser": 5}]})
         return httpx.Response(404, json={"error": "not found"})
@@ -118,9 +161,9 @@ class TestGuardEvaluator:
         assert ev.model_issues == [] and len(ev._transitions) == 7
 
     @pytest.mark.parametrize("state, ctx, expect", [
-        ("AUTHENTICATED", {"target_basket_id": 10, "actor_basket_id": 10, "quantity": 2, "limit_per_user": 5, "stock": 50}, GuardStatus.GUARD_SATISFIED),
-        ("AUTHENTICATED", {"target_basket_id": 11, "actor_basket_id": 10, "quantity": 2, "limit_per_user": 5, "stock": 50}, GuardStatus.GUARD_NOT_SATISFIED),
-        ("AUTHENTICATED", {"target_basket_id": 10, "actor_basket_id": 10, "quantity": 0, "limit_per_user": 5, "stock": 50}, GuardStatus.GUARD_NOT_SATISFIED),
+        ("AUTHENTICATED", {"target_basket_id": 10, "actor_basket_id": 10, "quantity": 2, "limit_per_user": 5, "stock": 50, "product_exists": 1}, GuardStatus.GUARD_SATISFIED),
+        ("AUTHENTICATED", {"target_basket_id": 11, "actor_basket_id": 10, "quantity": 2, "limit_per_user": 5, "stock": 50, "product_exists": 1}, GuardStatus.GUARD_NOT_SATISFIED),
+        ("AUTHENTICATED", {"target_basket_id": 10, "actor_basket_id": 10, "quantity": 0, "limit_per_user": 5, "stock": 50, "product_exists": 1}, GuardStatus.GUARD_NOT_SATISFIED),
     ])
     def test_add_item_guard(self, state, ctx, expect):
         ev = GuardEvaluator(str(MODEL), strict=True)
@@ -201,20 +244,27 @@ def test_full_pipeline_detects_faults(generated):
     out = doc.document(doc.validate_all(), {})
     named_faults = {f["challenge"] for f in out["summary"]["faults"] if f["challenge"]}
     assert named_faults == {"View Basket", "Payback Time", "Admin Registration"}
-    assert out["summary"]["faults_detected"] == 6  # 3 challenge + 2 BOLA item-id + 1 checkout rỗng
     verdict = {r["negative_transition_id"]: r["verdict"] for r in out["results"] if r.get("negative_transition_id")}
-    # [4] BOLA item-id là LỖI thật (dù không gắn challenge có tên); vector POST BasketId lạ là đối chứng được chặn ⇒ PASS
-    assert verdict["NT_MODIFY_FOREIGN_ITEM"] == "FAIL" and verdict["NT_DELETE_FOREIGN_ITEM"] == "FAIL"
-    # [3] checkout giỏ rỗng được chấp nhận ⇒ FAIL (finding logic)
-    assert verdict["NT_CHECKOUT_EMPTY"] == "FAIL"
-    # [5] ca đối chứng: vector POST foreign + thêm quá limit đều ĐƯỢC CHẶN đúng ⇒ PASS (không báo bừa)
-    assert verdict["NT_ADD_FOREIGN_BASKET"] == "PASS" and verdict["NT_ADD_OVER_LIMIT"] == "PASS"
-    # [1] Payback: witness quantity=-100 + followup checkout được chấp nhận (chuỗi hoàn tất), case vẫn FAIL do bước số-âm
-    assert verdict["NT_NEGATIVE_QTY"] == "FAIL"
+    # mọi finding kỳ vọng FAIL và mọi đối chứng kỳ vọng PASS (verdict dựa HẬU ĐIỀU KIỆN, không chỉ HTTP status)
+    for nt in EXPECTED_FAULTS:
+        assert verdict[nt] == "FAIL", (nt, verdict[nt])
+    for nt in CONTROLS:
+        assert verdict[nt] == "PASS", (nt, verdict[nt])
+    assert out["summary"]["faults_detected"] == len(EXPECTED_FAULTS)
+    assert out["summary"]["controls_passed"] == len(CONTROLS)
+    # [4] BOLA ghi: hậu điều kiện xác minh giỏ victim THỰC SỰ đổi (không chỉ 200)
+    mod = next(r for r in out["results"] if r["negative_transition_id"] == "NT_MODIFY_FOREIGN_ITEM")
+    assert any(a["check"].startswith("postcondition") and a["status"] == "PASS" for a in mod["assertions"])
+    # [3] checkout rỗng: hậu điều kiện xác minh đơn RỖNG được tạo
+    emp = next(r for r in out["results"] if r["negative_transition_id"] == "NT_CHECKOUT_EMPTY")
+    assert any(a["check"].startswith("postcondition") and a["status"] == "PASS" for a in emp["assertions"])
+    # [1] Payback: followup checkout chạy (role impact) — vi phạm ban đầu độc lập với follow-up
     pay = next(r for r in results["results"] if r["negative_transition_id"] == "NT_NEGATIVE_QTY")
     assert any(s.get("role") == "impact" and s["response"]["status_code"] == 200 for s in pay["steps"])
     neg = next(s for s in pay["steps"] if s["kind"] == "negative_transition")
     assert neg["request"]["body"]["quantity"] == -100
+    # vòng đời: thao tác trên tài nguyên không tồn tại -> xử lý không lịch sự (500) là finding; DELETE -> 404 là đối chứng
+    assert verdict["NT_UPDATE_NONEXISTENT_ITEM"] == "FAIL" and verdict["NT_DELETE_NONEXISTENT_ITEM"] == "PASS"
 
 
 def test_no_secret_leak(generated):

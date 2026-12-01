@@ -179,6 +179,36 @@
       "severity": "LOW",
       "status": "EXPECTED",
       "juice_shop_challenges": []
+    },
+    {
+      "rule_id": "JSR-LIFECYCLE-01",
+      "name": "Safe Handling of Non-Existent / Finalized Resources",
+      "category": "STATE",
+      "description": "Thao tác trên tài nguyên không tồn tại hoặc đã kết thúc vòng đời phải bị từ chối lịch sự (404), không được crash (500) hay thay đổi dữ liệu.",
+      "subject": "CLIENT",
+      "resource": "BASKET_ITEM",
+      "event": [
+        "UPDATE_BASKET_ITEM",
+        "DELETE_BASKET_ITEM",
+        "ADD_BASKET_ITEM"
+      ],
+      "guard": [
+        {
+          "field": "target_item_exists",
+          "operator": "==",
+          "value": 1
+        }
+      ],
+      "violation_expected": {
+        "accept": false,
+        "http_status": [
+          404
+        ],
+        "state_change": false
+      },
+      "severity": "LOW",
+      "status": "EXPECTED",
+      "juice_shop_challenges": []
     }
   ]
 }

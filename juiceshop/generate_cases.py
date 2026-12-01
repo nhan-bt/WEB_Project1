@@ -34,6 +34,12 @@ if str(ROOT) not in sys.path:
 from test_data_generator import SolveStatus, TestDataGenerator  # noqa: E402
 
 
+_SEVERITY_BY_CATEGORY = {
+    "BOLA_READ": "HIGH", "BOLA_WRITE": "HIGH", "BOLA_DELETE": "HIGH", "MASS_ASSIGNMENT": "CRITICAL",
+    "DOMAIN_CONSTRAINT": "HIGH", "MISSING_PRECONDITION": "LOW", "OPERATION_ON_NONEXISTENT": "LOW",
+}
+
+
 class GenerateError(Exception):
     pass
 
@@ -113,12 +119,14 @@ class CaseGenerator:
         solved: dict[str, Any] = {}
         if any(f.get("var") == "quantity" for f in recipe.get("body", {}).values()):
             solved["quantity"] = self._solve_quantity(tr.get("guard"))
+        body = self._build_body(recipe, subject=subject, solved=solved, requested_privileged=0)
+        self._uniquify_email(body, step_no)
         step = {
             "step_no": step_no, "role": role, "kind": "transition", "transition_id": tid,
             "actor": self._actor(subject),
             "request": {"method": tr["api"]["method"], "path": tr["api"]["path"],
                         "path_params": self._build_params(recipe, subject=subject, solved=solved),
-                        "body": self._build_body(recipe, subject=subject, solved=solved, requested_privileged=0)},
+                        "body": body},
             "expected": {"outcome": "ACCEPT", "http_status": [tr.get("expected_http_status", 200)]},
         }
         if recipe.get("capture"):
@@ -130,7 +138,13 @@ class CaseGenerator:
         base_id = neg["base_transition"]
         base = self.transitions[base_id]
         subject = neg.get("subject", base.get("subject", "self"))
-        recipe = self.recipes.get(base_id, {})
+        # recipe cơ sở của base transition, hợp nhất override riêng của negative (vd item_id/ProductId không tồn tại)
+        base_recipe = self.recipes.get(base_id, {})
+        override = self.mapping.get("negatives", {}).get(nid, {})
+        recipe = dict(base_recipe)
+        for grp in ("path_params", "body", "capture"):
+            if grp in base_recipe or grp in override:
+                recipe[grp] = {**base_recipe.get(grp, {}), **override.get(grp, {})}
         requested_privileged = 1 if neg.get("invalid_condition") == "requested_privileged == 1" else 0
         witness = neg.get("witness", {})
         solved: dict[str, Any] = {}
@@ -144,23 +158,43 @@ class CaseGenerator:
                 solved["quantity"] = self._solve_quantity(base.get("guard"))
         exp = neg.get("expected", {})
         codes = exp.get("http_status_any") or [exp.get("http_status")]
-        expected: dict[str, Any] = {"http_status": codes}
-        if exp.get("sanitized"):
-            expected["outcome"] = "ACCEPT_BUT_SANITIZED"
-            if exp.get("assert_response"):
-                expected["assert_response"] = exp["assert_response"]
-        else:
-            expected["outcome"] = "REJECT"
+        expected: dict[str, Any] = {"outcome": exp.get("outcome", "REJECT"), "http_status": codes}
+        if exp.get("assert_response"):
+            expected["assert_response"] = exp["assert_response"]
         expected["note"] = f"{neg.get('violation_category')}: {neg.get('invalid_condition')}"
-        return {
+        severity = _SEVERITY_BY_CATEGORY.get(neg.get("violation_category"))
+        step: dict[str, Any] = {
             "step_no": step_no, "role": "negative", "kind": "negative_transition", "negative_transition_id": nid,
-            "actor": self._actor(subject),
+            "actor": self._actor(subject), "fault_group": neg.get("fault_group"),
+            "violation_category": neg.get("violation_category"), "severity": severity,
+            "is_control": bool(neg.get("is_control", False)),
             "request": {"method": base["api"]["method"], "path": base["api"]["path"],
                         "path_params": self._build_params(recipe, subject=subject, solved=solved),
                         "body": self._build_body(recipe, subject=subject, solved=solved,
                                                  requested_privileged=requested_privileged)},
             "expected": expected,
         }
+        if neg.get("precondition"):
+            step["precondition"] = neg["precondition"]
+        if neg.get("postcondition"):
+            step["postcondition"] = self._resolve_postcondition(neg["postcondition"], solved)
+        return step
+
+    @staticmethod
+    def _uniquify_email(body: dict[str, Any], step_no: int) -> None:
+        """Mỗi bước đăng ký dùng email khác nhau (path có thể lặp T_REGISTER) để tránh trùng email → 400."""
+        for field in ("email",):
+            if isinstance(body.get(field), str) and "{nonce}" in body[field]:
+                body[field] = body[field].replace("{nonce}", f"{{nonce}}s{step_no}")
+
+    @staticmethod
+    def _resolve_postcondition(pc: dict[str, Any], solved: dict[str, Any]) -> dict[str, Any]:
+        """Thay 'value_from: quantity' bằng giá trị quantity đã sinh (để khẳng định dòng giỏ đổi đúng giá trị gửi)."""
+        out = dict(pc)
+        if pc.get("value_from") == "quantity" and "quantity" in solved:
+            out["value"] = solved["quantity"]
+            out.pop("value_from", None)
+        return out
 
     # --- một path -> test case ----------------------------------------------
     def case_for_path(self, path: dict[str, Any]) -> dict[str, Any] | None:
@@ -183,10 +217,12 @@ class CaseGenerator:
         rule_ids = sorted({r for s in path["steps"] if s.get("transition_id")
                            for r in self.transitions[s["transition_id"]].get("rule_refs", [])}
                           | set((self.negatives.get(nid, {}) or {}).get("rule_refs", []) if nid else []))
+        neg = self.negatives.get(nid, {}) if nid else {}
         return {
             "test_case_id": path["path_id"], "source_path_id": path["path_id"],
             "type": "negative" if nid else "positive", "readiness": "READY",
             "negative_transition_id": nid, "juice_shop_challenge": challenge,
+            "fault_group": neg.get("fault_group"), "is_control": bool(neg.get("is_control", False)),
             "security_rule_ids": rule_ids, "path_key": path.get("path_key"),
             "initial_data": {}, "steps": steps, "assertions": [],
         }

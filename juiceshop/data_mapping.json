@@ -4,7 +4,14 @@
   "description": "Mapping cho generate_cases.py: cách hiện thực mỗi transition thành HTTP request. Khác api_test_mapping.json của BShop (schema catalog/select_product của test_data_generator). Executor lấy method/path từ efsm_model.json; file này mô tả body/path_params/capture và vai actor.",
   "actor_roles": {"self": "victim", "other": "attacker", "any": "anon"},
   "victim_actor": "victim",
-  "solver_hints": {"limit_per_user": 5, "stock": 50, "actor_basket_id": 10, "target_basket_id": 10, "item_owner_basket_id": 10, "requested_privileged": 0},
+  "solver_hints": {"limit_per_user": 5, "stock": 50, "actor_basket_id": 10, "target_basket_id": 10, "item_owner_basket_id": 10, "requested_privileged": 0, "target_item_exists": 1, "product_exists": 1},
+  "nonexistent_item_id": 999999999,
+  "nonexistent_product_id": 999999999,
+  "negatives": {
+    "NT_UPDATE_NONEXISTENT_ITEM": {"path_params": {"item_id": {"const": 999999999}}},
+    "NT_DELETE_NONEXISTENT_ITEM": {"path_params": {"item_id": {"const": 999999999}}},
+    "NT_ADD_NONEXISTENT_PRODUCT": {"body": {"ProductId": {"const": 999999999}}}
+  },
   "var_request_value": {
     "target_basket_id": {"self": "$var:{self}.bid", "other": "$var:{victim}.bid"}
   },

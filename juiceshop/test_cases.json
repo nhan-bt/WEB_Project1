@@ -14,6 +14,8 @@
       "readiness": "READY",
       "negative_transition_id": "NT_REGISTER_PRIVILEGED",
       "juice_shop_challenge": "Admin Registration",
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "is_control": false,
       "security_rule_ids": [
         "JSR-ROLE-01"
       ],
@@ -26,6 +28,10 @@
           "kind": "negative_transition",
           "negative_transition_id": "NT_REGISTER_PRIVILEGED",
           "actor": "anon",
+          "fault_group": "LIMITS_AUTHORIZATION",
+          "violation_category": "MASS_ASSIGNMENT",
+          "severity": "CRITICAL",
+          "is_control": false,
           "request": {
             "method": "POST",
             "path": "/api/Users/",
@@ -38,14 +44,15 @@
             }
           },
           "expected": {
+            "outcome": "ACCEPT_BUT_SANITIZED",
             "http_status": [
               201
             ],
-            "outcome": "ACCEPT_BUT_SANITIZED",
             "assert_response": {
               "path": "$.data.role",
               "op": "==",
-              "value": "customer"
+              "value": "customer",
+              "confirms": "sanitized"
             },
             "note": "MASS_ASSIGNMENT: requested_privileged == 1"
           }
@@ -58,8 +65,61 @@
       "source_path_id": "N002",
       "type": "negative",
       "readiness": "READY",
+      "negative_transition_id": "NT_VIEW_FOREIGN_BASKET",
+      "juice_shop_challenge": "View Basket",
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "is_control": false,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "path_key": "T_LOGIN>!NT_VIEW_FOREIGN_BASKET",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "negative",
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_VIEW_FOREIGN_BASKET",
+          "actor": "attacker",
+          "fault_group": "LIMITS_AUTHORIZATION",
+          "violation_category": "BOLA_READ",
+          "severity": "HIGH",
+          "is_control": false,
+          "request": {
+            "method": "GET",
+            "path": "/rest/basket/{bid}",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "REJECT",
+            "http_status": [
+              401,
+              403
+            ],
+            "assert_response": {
+              "path": "$.data.id",
+              "op": "==",
+              "value_ref": "$var:victim.bid",
+              "confirms": "effect"
+            },
+            "note": "BOLA_READ: target_basket_id != actor_basket_id"
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "N003",
+      "source_path_id": "N003",
+      "type": "negative",
+      "readiness": "READY",
       "negative_transition_id": "NT_ADD_FOREIGN_BASKET",
       "juice_shop_challenge": "Manipulate Basket",
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "is_control": true,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01"
       ],
@@ -72,6 +132,10 @@
           "kind": "negative_transition",
           "negative_transition_id": "NT_ADD_FOREIGN_BASKET",
           "actor": "attacker",
+          "fault_group": "LIMITS_AUTHORIZATION",
+          "violation_category": "BOLA_WRITE",
+          "severity": "HIGH",
+          "is_control": true,
           "request": {
             "method": "POST",
             "path": "/api/BasketItems/",
@@ -83,24 +147,32 @@
             }
           },
           "expected": {
+            "outcome": "REJECT",
             "http_status": [
               401,
               403
             ],
-            "outcome": "REJECT",
             "note": "BOLA_WRITE: target_basket_id != actor_basket_id"
+          },
+          "postcondition": {
+            "probe": "victim_basket",
+            "path": "$.Products[*]",
+            "op": "absent",
+            "confirms": "no_change"
           }
         }
       ],
       "assertions": []
     },
     {
-      "test_case_id": "N003",
-      "source_path_id": "N003",
+      "test_case_id": "N004",
+      "source_path_id": "N004",
       "type": "negative",
       "readiness": "READY",
       "negative_transition_id": "NT_MODIFY_FOREIGN_ITEM",
       "juice_shop_challenge": null,
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01"
@@ -140,6 +212,10 @@
           "kind": "negative_transition",
           "negative_transition_id": "NT_MODIFY_FOREIGN_ITEM",
           "actor": "attacker",
+          "fault_group": "LIMITS_AUTHORIZATION",
+          "violation_category": "BOLA_WRITE",
+          "severity": "HIGH",
+          "is_control": false,
           "request": {
             "method": "PUT",
             "path": "/api/BasketItems/{item_id}",
@@ -151,24 +227,33 @@
             }
           },
           "expected": {
+            "outcome": "REJECT",
             "http_status": [
               401,
               403
             ],
-            "outcome": "REJECT",
             "note": "BOLA_WRITE: item_owner_basket_id != actor_basket_id"
+          },
+          "postcondition": {
+            "probe": "victim_basket",
+            "path": "$.Products[?(@.id == 1)].BasketItem.quantity",
+            "op": "==",
+            "value": 3,
+            "confirms": "effect"
           }
         }
       ],
       "assertions": []
     },
     {
-      "test_case_id": "N004",
-      "source_path_id": "N004",
+      "test_case_id": "N005",
+      "source_path_id": "N005",
       "type": "negative",
       "readiness": "READY",
       "negative_transition_id": "NT_DELETE_FOREIGN_ITEM",
       "juice_shop_challenge": null,
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01"
@@ -208,6 +293,10 @@
           "kind": "negative_transition",
           "negative_transition_id": "NT_DELETE_FOREIGN_ITEM",
           "actor": "attacker",
+          "fault_group": "LIMITS_AUTHORIZATION",
+          "violation_category": "BOLA_DELETE",
+          "severity": "HIGH",
+          "is_control": false,
           "request": {
             "method": "DELETE",
             "path": "/api/BasketItems/{item_id}",
@@ -217,24 +306,32 @@
             "body": {}
           },
           "expected": {
+            "outcome": "REJECT",
             "http_status": [
               401,
               403
             ],
-            "outcome": "REJECT",
             "note": "BOLA_DELETE: item_owner_basket_id != actor_basket_id"
+          },
+          "postcondition": {
+            "probe": "victim_basket",
+            "path": "$.Products[?(@.id == 1)]",
+            "op": "absent",
+            "confirms": "effect"
           }
         }
       ],
       "assertions": []
     },
     {
-      "test_case_id": "N005",
-      "source_path_id": "N005",
+      "test_case_id": "N006",
+      "source_path_id": "N006",
       "type": "negative",
       "readiness": "READY",
       "negative_transition_id": "NT_NEGATIVE_QTY",
       "juice_shop_challenge": "Payback Time",
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01"
@@ -274,6 +371,10 @@
           "kind": "negative_transition",
           "negative_transition_id": "NT_NEGATIVE_QTY",
           "actor": "victim",
+          "fault_group": "LIMITS_AUTHORIZATION",
+          "violation_category": "DOMAIN_CONSTRAINT",
+          "severity": "HIGH",
+          "is_control": false,
           "request": {
             "method": "PUT",
             "path": "/api/BasketItems/{item_id}",
@@ -285,12 +386,19 @@
             }
           },
           "expected": {
+            "outcome": "REJECT",
             "http_status": [
               400,
               422
             ],
-            "outcome": "REJECT",
             "note": "DOMAIN_CONSTRAINT: quantity <= 0"
+          },
+          "postcondition": {
+            "probe": "victim_basket",
+            "path": "$.Products[?(@.id == 1)].BasketItem.quantity",
+            "op": "<",
+            "value": 0,
+            "confirms": "effect"
           }
         },
         {
@@ -318,51 +426,14 @@
       "assertions": []
     },
     {
-      "test_case_id": "N006",
-      "source_path_id": "N006",
-      "type": "negative",
-      "readiness": "READY",
-      "negative_transition_id": "NT_CHECKOUT_EMPTY",
-      "juice_shop_challenge": null,
-      "security_rule_ids": [
-        "JSR-CHECKOUT-01"
-      ],
-      "path_key": "T_LOGIN>!NT_CHECKOUT_EMPTY",
-      "initial_data": {},
-      "steps": [
-        {
-          "step_no": 1,
-          "role": "negative",
-          "kind": "negative_transition",
-          "negative_transition_id": "NT_CHECKOUT_EMPTY",
-          "actor": "victim",
-          "request": {
-            "method": "POST",
-            "path": "/rest/basket/{bid}/checkout",
-            "path_params": {
-              "bid": "$var:victim.bid"
-            },
-            "body": {}
-          },
-          "expected": {
-            "http_status": [
-              400,
-              422
-            ],
-            "outcome": "REJECT",
-            "note": "INVALID_STATE_TRANSITION: cart_items_count == 0"
-          }
-        }
-      ],
-      "assertions": []
-    },
-    {
       "test_case_id": "N007",
       "source_path_id": "N007",
       "type": "negative",
       "readiness": "READY",
       "negative_transition_id": "NT_ADD_OVER_LIMIT",
       "juice_shop_challenge": null,
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "is_control": true,
       "security_rule_ids": [
         "JSR-QTY-02"
       ],
@@ -375,6 +446,10 @@
           "kind": "negative_transition",
           "negative_transition_id": "NT_ADD_OVER_LIMIT",
           "actor": "victim",
+          "fault_group": "LIMITS_AUTHORIZATION",
+          "violation_category": "DOMAIN_CONSTRAINT",
+          "severity": "HIGH",
+          "is_control": true,
           "request": {
             "method": "POST",
             "path": "/api/BasketItems/",
@@ -386,12 +461,18 @@
             }
           },
           "expected": {
+            "outcome": "REJECT",
             "http_status": [
               400,
               422
             ],
-            "outcome": "REJECT",
             "note": "DOMAIN_CONSTRAINT: quantity > limit_per_user"
+          },
+          "postcondition": {
+            "probe": "victim_basket",
+            "path": "$.Products[*]",
+            "op": "absent",
+            "confirms": "no_change"
           }
         }
       ],
@@ -402,35 +483,206 @@
       "source_path_id": "N008",
       "type": "negative",
       "readiness": "READY",
-      "negative_transition_id": "NT_VIEW_FOREIGN_BASKET",
-      "juice_shop_challenge": "View Basket",
+      "negative_transition_id": "NT_CHECKOUT_EMPTY",
+      "juice_shop_challenge": null,
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "is_control": false,
       "security_rule_ids": [
-        "JSR-BASKET-OWN-01"
+        "JSR-CHECKOUT-01"
       ],
-      "path_key": "T_LOGIN>!NT_VIEW_FOREIGN_BASKET",
+      "path_key": "T_LOGIN>!NT_CHECKOUT_EMPTY",
       "initial_data": {},
       "steps": [
         {
           "step_no": 1,
           "role": "negative",
           "kind": "negative_transition",
-          "negative_transition_id": "NT_VIEW_FOREIGN_BASKET",
-          "actor": "attacker",
+          "negative_transition_id": "NT_CHECKOUT_EMPTY",
+          "actor": "victim",
+          "fault_group": "STATE_RESOURCE_LIFECYCLE",
+          "violation_category": "MISSING_PRECONDITION",
+          "severity": "LOW",
+          "is_control": false,
           "request": {
-            "method": "GET",
-            "path": "/rest/basket/{bid}",
+            "method": "POST",
+            "path": "/rest/basket/{bid}/checkout",
             "path_params": {
               "bid": "$var:victim.bid"
             },
             "body": {}
           },
           "expected": {
-            "http_status": [
-              401,
-              403
-            ],
             "outcome": "REJECT",
-            "note": "BOLA_READ: target_basket_id != actor_basket_id"
+            "http_status": [
+              400,
+              422
+            ],
+            "note": "MISSING_PRECONDITION: cart_items_count == 0"
+          },
+          "precondition": {
+            "probe": "victim_basket",
+            "path": "$.Products[*]",
+            "op": "absent"
+          },
+          "postcondition": {
+            "probe": "victim_orders",
+            "path": "$",
+            "op": "present",
+            "confirms": "effect"
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "N009",
+      "source_path_id": "N009",
+      "type": "negative",
+      "readiness": "READY",
+      "negative_transition_id": "NT_UPDATE_NONEXISTENT_ITEM",
+      "juice_shop_challenge": null,
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "is_control": false,
+      "security_rule_ids": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "path_key": "T_LOGIN>!NT_UPDATE_NONEXISTENT_ITEM",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "negative",
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_UPDATE_NONEXISTENT_ITEM",
+          "actor": "victim",
+          "fault_group": "STATE_RESOURCE_LIFECYCLE",
+          "violation_category": "OPERATION_ON_NONEXISTENT",
+          "severity": "LOW",
+          "is_control": false,
+          "request": {
+            "method": "PUT",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": 999999999
+            },
+            "body": {
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "REJECT_GRACEFUL",
+            "http_status": [
+              404
+            ],
+            "note": "OPERATION_ON_NONEXISTENT: target_item_exists == 0"
+          },
+          "postcondition": {
+            "probe": "victim_basket",
+            "path": "$.Products[*]",
+            "op": "absent",
+            "confirms": "no_change"
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "N010",
+      "source_path_id": "N010",
+      "type": "negative",
+      "readiness": "READY",
+      "negative_transition_id": "NT_ADD_NONEXISTENT_PRODUCT",
+      "juice_shop_challenge": null,
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "is_control": false,
+      "security_rule_ids": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "path_key": "T_LOGIN>!NT_ADD_NONEXISTENT_PRODUCT",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "negative",
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_ADD_NONEXISTENT_PRODUCT",
+          "actor": "victim",
+          "fault_group": "STATE_RESOURCE_LIFECYCLE",
+          "violation_category": "OPERATION_ON_NONEXISTENT",
+          "severity": "LOW",
+          "is_control": false,
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 999999999,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "REJECT_GRACEFUL",
+            "http_status": [
+              404
+            ],
+            "note": "OPERATION_ON_NONEXISTENT: product_exists == 0"
+          },
+          "postcondition": {
+            "probe": "victim_basket",
+            "path": "$.Products[*]",
+            "op": "absent",
+            "confirms": "no_change"
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "N011",
+      "source_path_id": "N011",
+      "type": "negative",
+      "readiness": "READY",
+      "negative_transition_id": "NT_DELETE_NONEXISTENT_ITEM",
+      "juice_shop_challenge": null,
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "is_control": true,
+      "security_rule_ids": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "path_key": "T_LOGIN>!NT_DELETE_NONEXISTENT_ITEM",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "negative",
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_DELETE_NONEXISTENT_ITEM",
+          "actor": "victim",
+          "fault_group": "STATE_RESOURCE_LIFECYCLE",
+          "violation_category": "OPERATION_ON_NONEXISTENT",
+          "severity": "LOW",
+          "is_control": true,
+          "request": {
+            "method": "DELETE",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": 999999999
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "REJECT_GRACEFUL",
+            "http_status": [
+              404
+            ],
+            "note": "OPERATION_ON_NONEXISTENT: target_item_exists == 0"
+          },
+          "postcondition": {
+            "probe": "victim_basket",
+            "path": "$.Products[*]",
+            "op": "absent",
+            "confirms": "no_change"
           }
         }
       ],
@@ -443,6 +695,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-ROLE-01"
       ],
@@ -460,7 +714,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s1@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -482,6 +736,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01"
       ],
@@ -519,6 +775,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-CHECKOUT-01",
@@ -584,6 +842,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01"
@@ -650,6 +910,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01"
@@ -714,6 +976,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01",
@@ -733,7 +997,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s1@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -756,7 +1020,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s2@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -850,6 +1114,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01",
@@ -869,7 +1135,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s1@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -892,7 +1158,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s2@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -984,6 +1250,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-CHECKOUT-01",
@@ -1004,7 +1272,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s1@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -1027,7 +1295,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s2@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -1119,6 +1387,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01",
@@ -1138,7 +1408,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s1@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -1161,7 +1431,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s2@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -1256,6 +1526,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01",
@@ -1275,7 +1547,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s1@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -1298,7 +1570,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s2@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -1388,6 +1660,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-CHECKOUT-01",
@@ -1408,7 +1682,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s1@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -1431,7 +1705,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s2@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -1500,6 +1774,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01",
@@ -1519,7 +1795,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s1@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -1542,7 +1818,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s2@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -1634,6 +1910,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-CHECKOUT-01",
@@ -1654,7 +1932,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s1@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -1677,7 +1955,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s2@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -1767,6 +2045,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01",
@@ -1786,7 +2066,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s1@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -1809,7 +2089,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s2@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -1899,6 +2179,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01",
@@ -1918,7 +2200,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s1@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -2031,6 +2313,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-CHECKOUT-01",
@@ -2051,7 +2335,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s1@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -2167,6 +2451,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-CHECKOUT-01",
@@ -2187,7 +2473,7 @@
             "path": "/api/Users/",
             "path_params": {},
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "email": "reg-{case_slug}-{nonce}s1@juice-sh.op",
               "password": "Pwn-12345",
               "passwordRepeat": "Pwn-12345"
             }
@@ -2300,6 +2586,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01"
@@ -2431,6 +2719,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-CHECKOUT-01",
@@ -2542,6 +2832,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01"
@@ -2676,6 +2968,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-CHECKOUT-01",
@@ -2811,6 +3105,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-CHECKOUT-01",
@@ -2923,6 +3219,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-CHECKOUT-01",
@@ -3056,6 +3354,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-CHECKOUT-01",
@@ -3188,6 +3488,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-CHECKOUT-01",
@@ -3274,6 +3576,8 @@
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
+      "fault_group": null,
+      "is_control": false,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
         "JSR-QTY-01"

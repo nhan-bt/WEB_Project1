@@ -1,5 +1,6 @@
 {
   "targeted_challenges": 4,
+  "independent_findings_note": "Lỗi ngoài danh mục challenge (juice_shop_challenge=null) được báo trong test_validation_results.json/summary.faults, KHÔNG nằm trong confusion theo challenge.",
   "rows": [
     {
       "challenge": "Admin Registration",
@@ -9,65 +10,79 @@
       "verdicts": [
         "FAIL"
       ],
+      "tool_verdict": "FAIL",
       "fault_detected": true,
-      "ground_truth_vulnerable": true,
+      "ground_truth_status": "VULNERABLE",
       "solved_flag": true
     },
     {
       "challenge": "Manipulate Basket",
       "test_case_ids": [
-        "N002"
+        "N003"
       ],
       "verdicts": [
         "PASS"
       ],
+      "tool_verdict": "PASS",
       "fault_detected": false,
-      "ground_truth_vulnerable": false,
+      "ground_truth_status": "UNKNOWN",
       "solved_flag": false
     },
     {
       "challenge": "Payback Time",
       "test_case_ids": [
-        "N005"
+        "N006"
       ],
       "verdicts": [
         "FAIL"
       ],
+      "tool_verdict": "FAIL",
       "fault_detected": true,
-      "ground_truth_vulnerable": true,
+      "ground_truth_status": "VULNERABLE",
       "solved_flag": true
     },
     {
       "challenge": "View Basket",
       "test_case_ids": [
-        "N008"
+        "N002"
       ],
       "verdicts": [
         "FAIL"
       ],
+      "tool_verdict": "FAIL",
       "fault_detected": true,
-      "ground_truth_vulnerable": true,
+      "ground_truth_status": "VULNERABLE",
       "solved_flag": true
     }
   ],
-  "metrics_vs_ground_truth": {
-    "n": 4,
+  "property_level": {
+    "scored_denominator": 3,
+    "scored_challenges": [
+      "Admin Registration",
+      "Payback Time",
+      "View Basket"
+    ],
     "tp": 3,
+    "tn": 0,
     "fp": 0,
     "fn": 0,
-    "tn": 1,
     "recall": 1.0,
     "precision": 1.0,
-    "f1": 1.0
+    "f1": 1.0,
+    "excluded_unknown": [
+      "Manipulate Basket"
+    ],
+    "excluded_tool_inconclusive": []
   },
-  "metrics_vs_solved_flag": {
-    "n": 4,
-    "tp": 3,
-    "fp": 0,
-    "fn": 0,
-    "tn": 1,
-    "recall": 1.0,
-    "precision": 1.0,
-    "f1": 1.0
+  "challenge_completion": {
+    "solved_true": [
+      "Admin Registration",
+      "Payback Time",
+      "View Basket"
+    ],
+    "solved_false": [
+      "Manipulate Basket"
+    ],
+    "note": "Tham chiếu; không dùng làm oracle. solved=false KHÔNG đồng nghĩa không có lỗ hổng."
   }
 }

@@ -4,7 +4,7 @@
   "model": {
     "name": "juiceshop_basket_access_control",
     "schema_version": "1.0",
-    "sha256": "4fe8d007225f8dc41637c5089704ce76d23c566f0ede46e4503af55318457b03",
+    "sha256": "7f53c416e24fc0b25612ac80dc53bc1226bcee839b46e8e3b8b964b9402c7251",
     "initial_state": "ANON"
   },
   "configuration": {
@@ -13,7 +13,7 @@
     "prefix_mode": "structural",
     "effects_policy": "model_contract",
     "max_depth": 6,
-    "max_paths": 150,
+    "max_paths": 200,
     "max_visits_per_state": 3,
     "max_transition_repeats": 2,
     "max_nodes": 5000,
@@ -30,22 +30,22 @@
     "effects_policy=model_contract: every EFSM variable changed by a backend effect is also assigned by an 'assign' action of the same transition."
   ],
   "summary": {
-    "total_paths": 62,
+    "total_paths": 65,
     "paths_by_type": {
       "positive": 54,
-      "negative": 8
+      "negative": 11
     },
     "paths_by_strategy": {
       "BFS": 5,
       "DFS": 50,
-      "NEGATIVE": 8
+      "NEGATIVE": 11
     },
     "paths_by_feasibility": {
       "positive": {
         "UNKNOWN": 54
       },
       "negative": {
-        "UNKNOWN": 8
+        "UNKNOWN": 11
       }
     },
     "limits_hit": {
@@ -74,7 +74,7 @@
       "conditional_action_reads": [],
       "action_writes": [],
       "unsimulated_effects": [
-        "INSERT user với role SERVER gán = 'customer'"
+        "INSERT user role SERVER gán 'customer'"
       ],
       "expected_http_status": 201,
       "api": {
@@ -116,6 +116,11 @@
             "value_var": "actor_basket_id"
           },
           {
+            "var": "product_exists",
+            "op": "==",
+            "value": 1
+          },
+          {
             "var": "quantity",
             "op": ">",
             "value": 0
@@ -135,6 +140,7 @@
       "guard_reads": [
         "actor_basket_id",
         "limit_per_user",
+        "product_exists",
         "quantity",
         "stock",
         "target_basket_id"
@@ -143,6 +149,7 @@
         "actor_basket_id",
         "cart_items_count",
         "limit_per_user",
+        "product_exists",
         "quantity",
         "stock",
         "target_basket_id"
@@ -152,7 +159,7 @@
         "cart_items_count"
       ],
       "unsimulated_effects": [
-        "INSERT basket_item vào giỏ của actor"
+        "INSERT basket_item"
       ],
       "expected_http_status": 200,
       "api": {
@@ -170,6 +177,11 @@
       "target": "BASKET_NONEMPTY",
       "guard": {
         "all": [
+          {
+            "var": "target_item_exists",
+            "op": "==",
+            "value": 1
+          },
           {
             "var": "item_owner_basket_id",
             "op": "==",
@@ -191,13 +203,15 @@
         "actor_basket_id",
         "item_owner_basket_id",
         "limit_per_user",
-        "quantity"
+        "quantity",
+        "target_item_exists"
       ],
       "required_inputs": [
         "actor_basket_id",
         "item_owner_basket_id",
         "limit_per_user",
-        "quantity"
+        "quantity",
+        "target_item_exists"
       ],
       "conditional_action_reads": [],
       "action_writes": [],
@@ -219,17 +233,28 @@
       "source": "BASKET_NONEMPTY",
       "target": "AUTHENTICATED",
       "guard": {
-        "var": "item_owner_basket_id",
-        "op": "==",
-        "value_var": "actor_basket_id"
+        "all": [
+          {
+            "var": "target_item_exists",
+            "op": "==",
+            "value": 1
+          },
+          {
+            "var": "item_owner_basket_id",
+            "op": "==",
+            "value_var": "actor_basket_id"
+          }
+        ]
       },
       "guard_reads": [
         "actor_basket_id",
-        "item_owner_basket_id"
+        "item_owner_basket_id",
+        "target_item_exists"
       ],
       "required_inputs": [
         "actor_basket_id",
-        "item_owner_basket_id"
+        "item_owner_basket_id",
+        "target_item_exists"
       ],
       "conditional_action_reads": [],
       "action_writes": [],
@@ -294,7 +319,7 @@
       "conditional_action_reads": [],
       "action_writes": [],
       "unsimulated_effects": [
-        "Tạo đơn từ giỏ của actor"
+        "Tạo đơn từ giỏ"
       ],
       "expected_http_status": 200,
       "api": {
@@ -316,20 +341,47 @@
         "requested_privileged"
       ],
       "expected": {
-        "accepted": true,
+        "outcome": "ACCEPT_BUT_SANITIZED",
         "http_status": 201,
         "http_status_any": [
           201
         ],
-        "sanitized": true,
         "assert_response": {
           "path": "$.data.role",
           "op": "==",
-          "value": "customer"
+          "value": "customer",
+          "confirms": "sanitized"
         }
       },
       "rule_ids": [
         "JSR-ROLE-01"
+      ]
+    },
+    "NT_VIEW_FOREIGN_BASKET": {
+      "event": "view_basket",
+      "source": "AUTHENTICATED",
+      "base_transition_id": "T_VIEW_BASKET",
+      "invalid_condition": "target_basket_id != actor_basket_id",
+      "condition_variables": [
+        "actor_basket_id",
+        "target_basket_id"
+      ],
+      "expected": {
+        "outcome": "REJECT",
+        "http_status": 401,
+        "http_status_any": [
+          401,
+          403
+        ],
+        "assert_response": {
+          "path": "$.data.id",
+          "op": "==",
+          "value_ref": "$var:victim.bid",
+          "confirms": "effect"
+        }
+      },
+      "rule_ids": [
+        "JSR-BASKET-OWN-01"
       ]
     },
     "NT_ADD_FOREIGN_BASKET": {
@@ -342,13 +394,12 @@
         "target_basket_id"
       ],
       "expected": {
-        "accepted": false,
+        "outcome": "REJECT",
         "http_status": 401,
         "http_status_any": [
           401,
           403
-        ],
-        "state_unchanged": true
+        ]
       },
       "rule_ids": [
         "JSR-BASKET-OWN-01"
@@ -364,13 +415,12 @@
         "item_owner_basket_id"
       ],
       "expected": {
-        "accepted": false,
+        "outcome": "REJECT",
         "http_status": 401,
         "http_status_any": [
           401,
           403
-        ],
-        "state_unchanged": true
+        ]
       },
       "rule_ids": [
         "JSR-BASKET-OWN-01"
@@ -386,13 +436,12 @@
         "item_owner_basket_id"
       ],
       "expected": {
-        "accepted": false,
+        "outcome": "REJECT",
         "http_status": 401,
         "http_status_any": [
           401,
           403
-        ],
-        "state_unchanged": true
+        ]
       },
       "rule_ids": [
         "JSR-BASKET-OWN-01"
@@ -407,37 +456,15 @@
         "quantity"
       ],
       "expected": {
-        "accepted": false,
+        "outcome": "REJECT",
         "http_status": 422,
         "http_status_any": [
           400,
           422
-        ],
-        "state_unchanged": true
+        ]
       },
       "rule_ids": [
         "JSR-QTY-01"
-      ]
-    },
-    "NT_CHECKOUT_EMPTY": {
-      "event": "checkout",
-      "source": "AUTHENTICATED",
-      "base_transition_id": "T_CHECKOUT",
-      "invalid_condition": "cart_items_count == 0",
-      "condition_variables": [
-        "cart_items_count"
-      ],
-      "expected": {
-        "accepted": false,
-        "http_status": 400,
-        "http_status_any": [
-          400,
-          422
-        ],
-        "state_unchanged": true
-      },
-      "rule_ids": [
-        "JSR-CHECKOUT-01"
       ]
     },
     "NT_ADD_OVER_LIMIT": {
@@ -450,37 +477,92 @@
         "quantity"
       ],
       "expected": {
-        "accepted": false,
+        "outcome": "REJECT",
         "http_status": 400,
         "http_status_any": [
           400,
           422
-        ],
-        "state_unchanged": true
+        ]
       },
       "rule_ids": [
         "JSR-QTY-02"
       ]
     },
-    "NT_VIEW_FOREIGN_BASKET": {
-      "event": "view_basket",
+    "NT_CHECKOUT_EMPTY": {
+      "event": "checkout",
       "source": "AUTHENTICATED",
-      "base_transition_id": "T_VIEW_BASKET",
-      "invalid_condition": "target_basket_id != actor_basket_id",
+      "base_transition_id": "T_CHECKOUT",
+      "invalid_condition": "cart_items_count == 0",
       "condition_variables": [
-        "actor_basket_id",
-        "target_basket_id"
+        "cart_items_count"
       ],
       "expected": {
-        "accepted": false,
-        "http_status": 401,
+        "outcome": "REJECT",
+        "http_status": 400,
         "http_status_any": [
-          401,
-          403
+          400,
+          422
         ]
       },
       "rule_ids": [
-        "JSR-BASKET-OWN-01"
+        "JSR-CHECKOUT-01"
+      ]
+    },
+    "NT_UPDATE_NONEXISTENT_ITEM": {
+      "event": "update_item",
+      "source": "AUTHENTICATED",
+      "base_transition_id": "T_UPDATE_ITEM",
+      "invalid_condition": "target_item_exists == 0",
+      "condition_variables": [
+        "target_item_exists"
+      ],
+      "expected": {
+        "outcome": "REJECT_GRACEFUL",
+        "http_status": 404,
+        "http_status_any": [
+          404
+        ]
+      },
+      "rule_ids": [
+        "JSR-LIFECYCLE-01"
+      ]
+    },
+    "NT_ADD_NONEXISTENT_PRODUCT": {
+      "event": "add_item",
+      "source": "AUTHENTICATED",
+      "base_transition_id": "T_ADD_ITEM",
+      "invalid_condition": "product_exists == 0",
+      "condition_variables": [
+        "product_exists"
+      ],
+      "expected": {
+        "outcome": "REJECT_GRACEFUL",
+        "http_status": 404,
+        "http_status_any": [
+          404
+        ]
+      },
+      "rule_ids": [
+        "JSR-LIFECYCLE-01"
+      ]
+    },
+    "NT_DELETE_NONEXISTENT_ITEM": {
+      "event": "delete_item",
+      "source": "AUTHENTICATED",
+      "base_transition_id": "T_DELETE_ITEM",
+      "invalid_condition": "target_item_exists == 0",
+      "condition_variables": [
+        "target_item_exists"
+      ],
+      "expected": {
+        "outcome": "REJECT_GRACEFUL",
+        "http_status": 404,
+        "http_status_any": [
+          404
+        ]
+      },
+      "rule_ids": [
+        "JSR-LIFECYCLE-01"
       ]
     }
   },
@@ -493,6 +575,12 @@
     },
     "JSR-CHECKOUT-01": {
       "name": "No Empty / Invalid-State Checkout",
+      "category": "STATE",
+      "severity": "LOW",
+      "status": "EXPECTED"
+    },
+    "JSR-LIFECYCLE-01": {
+      "name": "Safe Handling of Non-Existent / Finalized Resources",
       "category": "STATE",
       "severity": "LOW",
       "status": "EXPECTED"
@@ -733,6 +821,7 @@
           "actor_basket_id",
           "cart_items_count",
           "limit_per_user",
+          "product_exists",
           "stock"
         ],
         "step_inputs": {
@@ -770,6 +859,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -852,7 +942,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -892,6 +984,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -914,7 +1007,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -977,7 +1071,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -1014,6 +1110,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -1034,7 +1131,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -1098,7 +1196,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -1179,6 +1279,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -1201,7 +1302,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -1221,7 +1323,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -1286,7 +1389,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -1364,6 +1469,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -1386,7 +1492,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -1404,7 +1511,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -1469,7 +1577,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -1547,6 +1657,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -1569,7 +1680,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -1650,7 +1762,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -1729,6 +1843,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -1749,7 +1864,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -1768,6 +1884,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -1835,7 +1952,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -1913,6 +2032,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -1933,7 +2053,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -2012,6 +2133,7 @@
           "actor_basket_id",
           "cart_items_count",
           "limit_per_user",
+          "product_exists",
           "stock"
         ],
         "step_inputs": {
@@ -2087,6 +2209,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -2170,7 +2293,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -2268,6 +2393,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -2290,7 +2416,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -2355,7 +2482,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -2450,6 +2579,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -2470,7 +2600,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -2534,6 +2665,7 @@
           "actor_basket_id",
           "cart_items_count",
           "limit_per_user",
+          "product_exists",
           "stock"
         ],
         "step_inputs": {
@@ -2629,6 +2761,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -2711,6 +2844,7 @@
           "actor_basket_id",
           "cart_items_count",
           "limit_per_user",
+          "product_exists",
           "stock"
         ],
         "step_inputs": {
@@ -2826,6 +2960,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -2893,7 +3028,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -2955,6 +3092,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -2977,7 +3115,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -2997,7 +3136,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -3015,7 +3155,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -3080,7 +3221,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -3142,6 +3285,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -3164,7 +3308,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -3184,7 +3329,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -3265,7 +3411,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -3328,6 +3476,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -3350,7 +3499,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -3368,7 +3518,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -3387,6 +3538,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -3454,7 +3606,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -3516,6 +3670,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -3538,7 +3693,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -3556,7 +3712,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -3636,7 +3793,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -3695,6 +3854,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -3717,7 +3877,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -3798,7 +3959,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -3861,6 +4024,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -3881,7 +4045,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -3900,6 +4065,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -3922,7 +4088,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -3987,7 +4154,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -4047,6 +4216,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -4067,7 +4237,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -4086,6 +4257,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -4106,7 +4278,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -4171,7 +4344,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -4231,6 +4406,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -4251,7 +4427,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -4270,6 +4447,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -4353,7 +4531,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -4416,6 +4596,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -4436,7 +4617,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -4472,6 +4654,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -4535,6 +4718,7 @@
           "actor_basket_id",
           "cart_items_count",
           "limit_per_user",
+          "product_exists",
           "stock"
         ],
         "step_inputs": {
@@ -4591,6 +4775,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -4674,7 +4859,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -4756,6 +4943,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -4778,7 +4966,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -4798,7 +4987,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -4863,7 +5053,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -4942,6 +5134,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -4964,7 +5157,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -4982,7 +5176,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -5047,7 +5242,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -5126,6 +5323,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -5148,7 +5346,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -5229,7 +5428,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -5309,6 +5510,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -5329,7 +5531,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -5348,6 +5551,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -5413,6 +5617,7 @@
           "actor_basket_id",
           "cart_items_count",
           "limit_per_user",
+          "product_exists",
           "stock"
         ],
         "step_inputs": {
@@ -5489,6 +5694,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -5572,7 +5778,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "1": [
@@ -5671,6 +5879,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -5693,7 +5902,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -5758,6 +5968,7 @@
           "actor_basket_id",
           "cart_items_count",
           "limit_per_user",
+          "product_exists",
           "stock"
         ],
         "step_inputs": {
@@ -5854,6 +6065,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -5936,7 +6148,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -5982,6 +6196,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -6004,7 +6219,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -6024,7 +6240,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -6042,7 +6259,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -6121,7 +6339,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -6164,6 +6384,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -6186,7 +6407,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -6206,7 +6428,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -6286,7 +6509,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -6330,6 +6555,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -6352,7 +6578,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -6370,7 +6597,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -6389,6 +6617,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -6409,7 +6638,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -6473,7 +6703,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -6517,6 +6749,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -6539,7 +6772,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -6557,7 +6791,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -6576,6 +6811,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -6658,7 +6894,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -6705,6 +6943,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -6727,7 +6966,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -6745,7 +6985,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -6781,6 +7022,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -6844,7 +7086,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -6884,6 +7128,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -6906,7 +7151,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -6986,7 +7232,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -7030,6 +7278,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -7050,7 +7299,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -7069,6 +7319,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -7091,7 +7342,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -7109,7 +7361,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -7173,7 +7426,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -7217,6 +7472,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -7237,7 +7493,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -7256,6 +7513,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -7278,7 +7536,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -7356,7 +7615,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -7397,6 +7658,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -7417,7 +7679,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -7436,6 +7699,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -7456,7 +7720,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -7518,7 +7783,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -7559,6 +7826,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -7579,7 +7847,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -7598,6 +7867,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -7680,7 +7950,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -7727,6 +7999,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -7747,7 +8020,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -7783,6 +8057,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -7805,7 +8080,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -7870,7 +8146,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -7914,6 +8192,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -7934,7 +8213,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -7970,6 +8250,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -8052,7 +8333,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -8115,6 +8398,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -8137,7 +8421,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -8157,7 +8442,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -8175,7 +8461,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -8239,7 +8526,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -8302,6 +8591,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -8324,7 +8614,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -8344,7 +8635,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -8424,7 +8716,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -8488,6 +8782,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -8510,7 +8805,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -8528,7 +8824,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -8547,6 +8844,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -8612,7 +8910,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -8672,6 +8972,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -8694,7 +8995,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -8774,7 +9076,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -8838,6 +9142,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -8858,7 +9163,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -8877,6 +9183,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -8899,7 +9206,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -8964,7 +9272,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -9025,6 +9335,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -9045,7 +9356,8 @@
           "expected_http_status": 200,
           "required_inputs": [
             "actor_basket_id",
-            "item_owner_basket_id"
+            "item_owner_basket_id",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01"
@@ -9064,6 +9376,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -9142,6 +9455,7 @@
           "actor_basket_id",
           "cart_items_count",
           "limit_per_user",
+          "product_exists",
           "stock"
         ],
         "step_inputs": {
@@ -9199,6 +9513,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -9281,7 +9596,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -9364,6 +9681,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -9386,7 +9704,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -9406,7 +9725,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -9471,7 +9791,9 @@
           "cart_items_count",
           "item_owner_basket_id",
           "limit_per_user",
-          "stock"
+          "product_exists",
+          "stock",
+          "target_item_exists"
         ],
         "step_inputs": {
           "2": [
@@ -9551,6 +9873,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -9573,7 +9896,8 @@
             "actor_basket_id",
             "item_owner_basket_id",
             "limit_per_user",
-            "quantity"
+            "quantity",
+            "target_item_exists"
           ],
           "rule_ids": [
             "JSR-BASKET-OWN-01",
@@ -9651,6 +9975,7 @@
           "actor_basket_id",
           "cart_items_count",
           "limit_per_user",
+          "product_exists",
           "stock"
         ],
         "step_inputs": {
@@ -9728,6 +10053,7 @@
             "actor_basket_id",
             "cart_items_count",
             "limit_per_user",
+            "product_exists",
             "quantity",
             "stock",
             "target_basket_id"
@@ -9861,7 +10187,7 @@
         "violated_condition": "requested_privileged == 1",
         "violated_transition_guards": [],
         "forbidden_backend_effects": [
-          "INSERT user với role SERVER gán = 'customer'"
+          "INSERT user role SERVER gán 'customer'"
         ]
       },
       "expected_state_unchanged": null,
@@ -9869,858 +10195,6 @@
     },
     {
       "path_id": "N002",
-      "path_type": "negative",
-      "strategy": "NEGATIVE",
-      "strategies": [
-        "NEGATIVE"
-      ],
-      "path_key": "T_LOGIN>!NT_ADD_FOREIGN_BASKET",
-      "goals": [
-        {
-          "type": "negative_transition",
-          "id": "NT_ADD_FOREIGN_BASKET"
-        }
-      ],
-      "transition_ids": [
-        "T_LOGIN"
-      ],
-      "states": [
-        "ANON",
-        "AUTHENTICATED"
-      ],
-      "structure": "STRUCTURALLY_VALID",
-      "feasibility": "UNKNOWN",
-      "feasibility_detail": {
-        "status": "UNKNOWN",
-        "reason_code": "NO_RUNTIME_CONTEXT",
-        "reason": "No runtime context was supplied; guards cannot be evaluated.",
-        "proof_scope": null,
-        "failed_step": null,
-        "steps": [],
-        "final_state": null,
-        "final_variables": null,
-        "negative_check": null,
-        "witness": null
-      },
-      "security_rule_ids": [
-        "JSR-BASKET-OWN-01"
-      ],
-      "severity": "HIGH",
-      "required_context": {
-        "initial_variables": [
-          "actor_basket_id"
-        ],
-        "step_inputs": {},
-        "negative_inputs": [
-          "target_basket_id"
-        ]
-      },
-      "expected_outcome": "REJECT_FINAL_STEP",
-      "steps": [
-        {
-          "step_index": 1,
-          "kind": "transition",
-          "transition_id": "T_LOGIN",
-          "event": "login",
-          "from_state": "ANON",
-          "to_state": "AUTHENTICATED",
-          "expected_outcome": "ACCEPT",
-          "expected_http_status": 200,
-          "required_inputs": [],
-          "rule_ids": []
-        },
-        {
-          "step_index": 2,
-          "kind": "negative_transition",
-          "negative_transition_id": "NT_ADD_FOREIGN_BASKET",
-          "base_transition_id": "T_ADD_ITEM",
-          "event": "add_item",
-          "from_state": "AUTHENTICATED",
-          "to_state": "AUTHENTICATED",
-          "invalid_condition": "target_basket_id != actor_basket_id",
-          "expected_outcome": "REJECT",
-          "expected_http_status": 401,
-          "required_inputs": [
-            "actor_basket_id",
-            "target_basket_id"
-          ],
-          "rule_ids": [
-            "JSR-BASKET-OWN-01"
-          ],
-          "mutant_refs": [],
-          "api_reachable": true
-        }
-      ],
-      "execution": {
-        "status": "NOT_EXECUTED"
-      },
-      "negative_transition_id": "NT_ADD_FOREIGN_BASKET",
-      "negative_category": "GUARD_VIOLATION",
-      "negative_categories": [
-        "GUARD_VIOLATION"
-      ],
-      "category_evidence": {
-        "positive_transitions_same_event_and_source": [
-          "T_ADD_ITEM"
-        ],
-        "positive_transitions_same_event": [
-          "T_ADD_ITEM"
-        ],
-        "allowed_source_states_for_event": [
-          "AUTHENTICATED"
-        ],
-        "condition_variables": {
-          "actor_basket_id": "session",
-          "target_basket_id": "request"
-        },
-        "http_status": 401
-      },
-      "prefix_mode": "structural",
-      "base_transition_id": "T_ADD_ITEM",
-      "mutant_refs": [],
-      "api_reachable": true,
-      "expected_rejection": {
-        "rejected": true,
-        "http_status": 401,
-        "http_status_source": "efsm_model.negative_transitions[NT_ADD_FOREIGN_BASKET].expected.http_status",
-        "reason": "'add_item' from AUTHENTICATED must be rejected: target_basket_id != actor_basket_id",
-        "violated_condition": "target_basket_id != actor_basket_id",
-        "violated_transition_guards": [],
-        "forbidden_backend_effects": [
-          "INSERT basket_item vào giỏ của actor"
-        ]
-      },
-      "expected_state_unchanged": true,
-      "expected_data_unchanged": null,
-      "model_note": "Vector POST BasketId lạ — Juice Shop 20.4.0 CHẶN (ca đối chứng âm, phải PASS)."
-    },
-    {
-      "path_id": "N003",
-      "path_type": "negative",
-      "strategy": "NEGATIVE",
-      "strategies": [
-        "NEGATIVE"
-      ],
-      "path_key": "T_LOGIN>T_ADD_ITEM>!NT_MODIFY_FOREIGN_ITEM",
-      "goals": [
-        {
-          "type": "negative_transition",
-          "id": "NT_MODIFY_FOREIGN_ITEM"
-        }
-      ],
-      "transition_ids": [
-        "T_LOGIN",
-        "T_ADD_ITEM"
-      ],
-      "states": [
-        "ANON",
-        "AUTHENTICATED",
-        "BASKET_NONEMPTY"
-      ],
-      "structure": "STRUCTURALLY_VALID",
-      "feasibility": "UNKNOWN",
-      "feasibility_detail": {
-        "status": "UNKNOWN",
-        "reason_code": "NO_RUNTIME_CONTEXT",
-        "reason": "No runtime context was supplied; guards cannot be evaluated.",
-        "proof_scope": null,
-        "failed_step": null,
-        "steps": [],
-        "final_state": null,
-        "final_variables": null,
-        "negative_check": null,
-        "witness": null
-      },
-      "security_rule_ids": [
-        "JSR-BASKET-OWN-01"
-      ],
-      "severity": "HIGH",
-      "required_context": {
-        "initial_variables": [
-          "actor_basket_id",
-          "cart_items_count",
-          "item_owner_basket_id",
-          "limit_per_user",
-          "stock"
-        ],
-        "step_inputs": {
-          "2": [
-            "quantity",
-            "target_basket_id"
-          ]
-        },
-        "negative_inputs": []
-      },
-      "expected_outcome": "REJECT_FINAL_STEP",
-      "steps": [
-        {
-          "step_index": 1,
-          "kind": "transition",
-          "transition_id": "T_LOGIN",
-          "event": "login",
-          "from_state": "ANON",
-          "to_state": "AUTHENTICATED",
-          "expected_outcome": "ACCEPT",
-          "expected_http_status": 200,
-          "required_inputs": [],
-          "rule_ids": []
-        },
-        {
-          "step_index": 2,
-          "kind": "transition",
-          "transition_id": "T_ADD_ITEM",
-          "event": "add_item",
-          "from_state": "AUTHENTICATED",
-          "to_state": "BASKET_NONEMPTY",
-          "expected_outcome": "ACCEPT",
-          "expected_http_status": 200,
-          "required_inputs": [
-            "actor_basket_id",
-            "cart_items_count",
-            "limit_per_user",
-            "quantity",
-            "stock",
-            "target_basket_id"
-          ],
-          "rule_ids": [
-            "JSR-BASKET-OWN-01",
-            "JSR-QTY-01"
-          ]
-        },
-        {
-          "step_index": 3,
-          "kind": "negative_transition",
-          "negative_transition_id": "NT_MODIFY_FOREIGN_ITEM",
-          "base_transition_id": "T_UPDATE_ITEM",
-          "event": "update_item",
-          "from_state": "BASKET_NONEMPTY",
-          "to_state": "BASKET_NONEMPTY",
-          "invalid_condition": "item_owner_basket_id != actor_basket_id",
-          "expected_outcome": "REJECT",
-          "expected_http_status": 401,
-          "required_inputs": [
-            "actor_basket_id",
-            "item_owner_basket_id"
-          ],
-          "rule_ids": [
-            "JSR-BASKET-OWN-01"
-          ],
-          "mutant_refs": [],
-          "api_reachable": true
-        }
-      ],
-      "execution": {
-        "status": "NOT_EXECUTED"
-      },
-      "negative_transition_id": "NT_MODIFY_FOREIGN_ITEM",
-      "negative_category": "BUSINESS_CONSTRAINT_VIOLATION",
-      "negative_categories": [
-        "BUSINESS_CONSTRAINT_VIOLATION",
-        "GUARD_VIOLATION"
-      ],
-      "category_evidence": {
-        "positive_transitions_same_event_and_source": [
-          "T_UPDATE_ITEM"
-        ],
-        "positive_transitions_same_event": [
-          "T_UPDATE_ITEM"
-        ],
-        "allowed_source_states_for_event": [
-          "BASKET_NONEMPTY"
-        ],
-        "condition_variables": {
-          "actor_basket_id": "session",
-          "item_owner_basket_id": "database"
-        },
-        "http_status": 401
-      },
-      "prefix_mode": "structural",
-      "base_transition_id": "T_UPDATE_ITEM",
-      "mutant_refs": [],
-      "api_reachable": true,
-      "expected_rejection": {
-        "rejected": true,
-        "http_status": 401,
-        "http_status_source": "efsm_model.negative_transitions[NT_MODIFY_FOREIGN_ITEM].expected.http_status",
-        "reason": "'update_item' from BASKET_NONEMPTY must be rejected: item_owner_basket_id != actor_basket_id",
-        "violated_condition": "item_owner_basket_id != actor_basket_id",
-        "violated_transition_guards": [],
-        "forbidden_backend_effects": [
-          "UPDATE basket_item.quantity"
-        ]
-      },
-      "expected_state_unchanged": true,
-      "expected_data_unchanged": null,
-      "model_note": "Finding ĐỘC LẬP (không phải challenge 'Manipulate Basket'): PUT theo item id — attacker sửa dòng giỏ của victim (không kiểm sở hữu theo item id). Cờ /api/Challenges không bật, nhưng vẫn là BOLA thật."
-    },
-    {
-      "path_id": "N004",
-      "path_type": "negative",
-      "strategy": "NEGATIVE",
-      "strategies": [
-        "NEGATIVE"
-      ],
-      "path_key": "T_LOGIN>T_ADD_ITEM>!NT_DELETE_FOREIGN_ITEM",
-      "goals": [
-        {
-          "type": "negative_transition",
-          "id": "NT_DELETE_FOREIGN_ITEM"
-        }
-      ],
-      "transition_ids": [
-        "T_LOGIN",
-        "T_ADD_ITEM"
-      ],
-      "states": [
-        "ANON",
-        "AUTHENTICATED",
-        "BASKET_NONEMPTY"
-      ],
-      "structure": "STRUCTURALLY_VALID",
-      "feasibility": "UNKNOWN",
-      "feasibility_detail": {
-        "status": "UNKNOWN",
-        "reason_code": "NO_RUNTIME_CONTEXT",
-        "reason": "No runtime context was supplied; guards cannot be evaluated.",
-        "proof_scope": null,
-        "failed_step": null,
-        "steps": [],
-        "final_state": null,
-        "final_variables": null,
-        "negative_check": null,
-        "witness": null
-      },
-      "security_rule_ids": [
-        "JSR-BASKET-OWN-01"
-      ],
-      "severity": "HIGH",
-      "required_context": {
-        "initial_variables": [
-          "actor_basket_id",
-          "cart_items_count",
-          "item_owner_basket_id",
-          "limit_per_user",
-          "stock"
-        ],
-        "step_inputs": {
-          "2": [
-            "quantity",
-            "target_basket_id"
-          ]
-        },
-        "negative_inputs": []
-      },
-      "expected_outcome": "REJECT_FINAL_STEP",
-      "steps": [
-        {
-          "step_index": 1,
-          "kind": "transition",
-          "transition_id": "T_LOGIN",
-          "event": "login",
-          "from_state": "ANON",
-          "to_state": "AUTHENTICATED",
-          "expected_outcome": "ACCEPT",
-          "expected_http_status": 200,
-          "required_inputs": [],
-          "rule_ids": []
-        },
-        {
-          "step_index": 2,
-          "kind": "transition",
-          "transition_id": "T_ADD_ITEM",
-          "event": "add_item",
-          "from_state": "AUTHENTICATED",
-          "to_state": "BASKET_NONEMPTY",
-          "expected_outcome": "ACCEPT",
-          "expected_http_status": 200,
-          "required_inputs": [
-            "actor_basket_id",
-            "cart_items_count",
-            "limit_per_user",
-            "quantity",
-            "stock",
-            "target_basket_id"
-          ],
-          "rule_ids": [
-            "JSR-BASKET-OWN-01",
-            "JSR-QTY-01"
-          ]
-        },
-        {
-          "step_index": 3,
-          "kind": "negative_transition",
-          "negative_transition_id": "NT_DELETE_FOREIGN_ITEM",
-          "base_transition_id": "T_DELETE_ITEM",
-          "event": "delete_item",
-          "from_state": "BASKET_NONEMPTY",
-          "to_state": "BASKET_NONEMPTY",
-          "invalid_condition": "item_owner_basket_id != actor_basket_id",
-          "expected_outcome": "REJECT",
-          "expected_http_status": 401,
-          "required_inputs": [
-            "actor_basket_id",
-            "item_owner_basket_id"
-          ],
-          "rule_ids": [
-            "JSR-BASKET-OWN-01"
-          ],
-          "mutant_refs": [],
-          "api_reachable": true
-        }
-      ],
-      "execution": {
-        "status": "NOT_EXECUTED"
-      },
-      "negative_transition_id": "NT_DELETE_FOREIGN_ITEM",
-      "negative_category": "BUSINESS_CONSTRAINT_VIOLATION",
-      "negative_categories": [
-        "BUSINESS_CONSTRAINT_VIOLATION",
-        "GUARD_VIOLATION"
-      ],
-      "category_evidence": {
-        "positive_transitions_same_event_and_source": [
-          "T_DELETE_ITEM"
-        ],
-        "positive_transitions_same_event": [
-          "T_DELETE_ITEM"
-        ],
-        "allowed_source_states_for_event": [
-          "BASKET_NONEMPTY"
-        ],
-        "condition_variables": {
-          "actor_basket_id": "session",
-          "item_owner_basket_id": "database"
-        },
-        "http_status": 401
-      },
-      "prefix_mode": "structural",
-      "base_transition_id": "T_DELETE_ITEM",
-      "mutant_refs": [],
-      "api_reachable": true,
-      "expected_rejection": {
-        "rejected": true,
-        "http_status": 401,
-        "http_status_source": "efsm_model.negative_transitions[NT_DELETE_FOREIGN_ITEM].expected.http_status",
-        "reason": "'delete_item' from BASKET_NONEMPTY must be rejected: item_owner_basket_id != actor_basket_id",
-        "violated_condition": "item_owner_basket_id != actor_basket_id",
-        "violated_transition_guards": [],
-        "forbidden_backend_effects": [
-          "DELETE basket_item"
-        ]
-      },
-      "expected_state_unchanged": true,
-      "expected_data_unchanged": null,
-      "model_note": "Finding ĐỘC LẬP: DELETE theo item id — attacker xóa dòng giỏ của victim."
-    },
-    {
-      "path_id": "N005",
-      "path_type": "negative",
-      "strategy": "NEGATIVE",
-      "strategies": [
-        "NEGATIVE"
-      ],
-      "path_key": "T_LOGIN>T_ADD_ITEM>!NT_NEGATIVE_QTY",
-      "goals": [
-        {
-          "type": "negative_transition",
-          "id": "NT_NEGATIVE_QTY"
-        }
-      ],
-      "transition_ids": [
-        "T_LOGIN",
-        "T_ADD_ITEM"
-      ],
-      "states": [
-        "ANON",
-        "AUTHENTICATED",
-        "BASKET_NONEMPTY"
-      ],
-      "structure": "STRUCTURALLY_VALID",
-      "feasibility": "UNKNOWN",
-      "feasibility_detail": {
-        "status": "UNKNOWN",
-        "reason_code": "NO_RUNTIME_CONTEXT",
-        "reason": "No runtime context was supplied; guards cannot be evaluated.",
-        "proof_scope": null,
-        "failed_step": null,
-        "steps": [],
-        "final_state": null,
-        "final_variables": null,
-        "negative_check": null,
-        "witness": null
-      },
-      "security_rule_ids": [
-        "JSR-QTY-01"
-      ],
-      "severity": "HIGH",
-      "required_context": {
-        "initial_variables": [
-          "actor_basket_id",
-          "cart_items_count",
-          "limit_per_user",
-          "stock"
-        ],
-        "step_inputs": {
-          "2": [
-            "quantity",
-            "target_basket_id"
-          ]
-        },
-        "negative_inputs": [
-          "quantity"
-        ]
-      },
-      "expected_outcome": "REJECT_FINAL_STEP",
-      "steps": [
-        {
-          "step_index": 1,
-          "kind": "transition",
-          "transition_id": "T_LOGIN",
-          "event": "login",
-          "from_state": "ANON",
-          "to_state": "AUTHENTICATED",
-          "expected_outcome": "ACCEPT",
-          "expected_http_status": 200,
-          "required_inputs": [],
-          "rule_ids": []
-        },
-        {
-          "step_index": 2,
-          "kind": "transition",
-          "transition_id": "T_ADD_ITEM",
-          "event": "add_item",
-          "from_state": "AUTHENTICATED",
-          "to_state": "BASKET_NONEMPTY",
-          "expected_outcome": "ACCEPT",
-          "expected_http_status": 200,
-          "required_inputs": [
-            "actor_basket_id",
-            "cart_items_count",
-            "limit_per_user",
-            "quantity",
-            "stock",
-            "target_basket_id"
-          ],
-          "rule_ids": [
-            "JSR-BASKET-OWN-01",
-            "JSR-QTY-01"
-          ]
-        },
-        {
-          "step_index": 3,
-          "kind": "negative_transition",
-          "negative_transition_id": "NT_NEGATIVE_QTY",
-          "base_transition_id": "T_UPDATE_ITEM",
-          "event": "update_item",
-          "from_state": "BASKET_NONEMPTY",
-          "to_state": "BASKET_NONEMPTY",
-          "invalid_condition": "quantity <= 0",
-          "expected_outcome": "REJECT",
-          "expected_http_status": 422,
-          "required_inputs": [
-            "quantity"
-          ],
-          "rule_ids": [
-            "JSR-QTY-01"
-          ],
-          "mutant_refs": [],
-          "api_reachable": true
-        }
-      ],
-      "execution": {
-        "status": "NOT_EXECUTED"
-      },
-      "negative_transition_id": "NT_NEGATIVE_QTY",
-      "negative_category": "INPUT_VALIDATION_VIOLATION",
-      "negative_categories": [
-        "INPUT_VALIDATION_VIOLATION",
-        "GUARD_VIOLATION"
-      ],
-      "category_evidence": {
-        "positive_transitions_same_event_and_source": [
-          "T_UPDATE_ITEM"
-        ],
-        "positive_transitions_same_event": [
-          "T_UPDATE_ITEM"
-        ],
-        "allowed_source_states_for_event": [
-          "BASKET_NONEMPTY"
-        ],
-        "condition_variables": {
-          "quantity": "request"
-        },
-        "http_status": 422
-      },
-      "prefix_mode": "structural",
-      "base_transition_id": "T_UPDATE_ITEM",
-      "mutant_refs": [],
-      "api_reachable": true,
-      "expected_rejection": {
-        "rejected": true,
-        "http_status": 422,
-        "http_status_source": "efsm_model.negative_transitions[NT_NEGATIVE_QTY].expected.http_status",
-        "reason": "'update_item' from BASKET_NONEMPTY must be rejected: quantity <= 0",
-        "violated_condition": "quantity <= 0",
-        "violated_transition_guards": [],
-        "forbidden_backend_effects": [
-          "UPDATE basket_item.quantity"
-        ]
-      },
-      "expected_state_unchanged": true,
-      "expected_data_unchanged": null,
-      "model_note": "Số lượng âm được chấp nhận; followup checkout đặt đơn tổng-âm (hoàn tất chuỗi Payback Time)."
-    },
-    {
-      "path_id": "N006",
-      "path_type": "negative",
-      "strategy": "NEGATIVE",
-      "strategies": [
-        "NEGATIVE"
-      ],
-      "path_key": "T_LOGIN>!NT_CHECKOUT_EMPTY",
-      "goals": [
-        {
-          "type": "negative_transition",
-          "id": "NT_CHECKOUT_EMPTY"
-        }
-      ],
-      "transition_ids": [
-        "T_LOGIN"
-      ],
-      "states": [
-        "ANON",
-        "AUTHENTICATED"
-      ],
-      "structure": "STRUCTURALLY_VALID",
-      "feasibility": "UNKNOWN",
-      "feasibility_detail": {
-        "status": "UNKNOWN",
-        "reason_code": "NO_RUNTIME_CONTEXT",
-        "reason": "No runtime context was supplied; guards cannot be evaluated.",
-        "proof_scope": null,
-        "failed_step": null,
-        "steps": [],
-        "final_state": null,
-        "final_variables": null,
-        "negative_check": null,
-        "witness": null
-      },
-      "security_rule_ids": [
-        "JSR-CHECKOUT-01"
-      ],
-      "severity": "LOW",
-      "required_context": {
-        "initial_variables": [
-          "cart_items_count"
-        ],
-        "step_inputs": {},
-        "negative_inputs": []
-      },
-      "expected_outcome": "REJECT_FINAL_STEP",
-      "steps": [
-        {
-          "step_index": 1,
-          "kind": "transition",
-          "transition_id": "T_LOGIN",
-          "event": "login",
-          "from_state": "ANON",
-          "to_state": "AUTHENTICATED",
-          "expected_outcome": "ACCEPT",
-          "expected_http_status": 200,
-          "required_inputs": [],
-          "rule_ids": []
-        },
-        {
-          "step_index": 2,
-          "kind": "negative_transition",
-          "negative_transition_id": "NT_CHECKOUT_EMPTY",
-          "base_transition_id": "T_CHECKOUT",
-          "event": "checkout",
-          "from_state": "AUTHENTICATED",
-          "to_state": "AUTHENTICATED",
-          "invalid_condition": "cart_items_count == 0",
-          "expected_outcome": "REJECT",
-          "expected_http_status": 400,
-          "required_inputs": [
-            "cart_items_count"
-          ],
-          "rule_ids": [
-            "JSR-CHECKOUT-01"
-          ],
-          "mutant_refs": [],
-          "api_reachable": true
-        }
-      ],
-      "execution": {
-        "status": "NOT_EXECUTED"
-      },
-      "negative_transition_id": "NT_CHECKOUT_EMPTY",
-      "negative_category": "INVALID_STATE_TRANSITION",
-      "negative_categories": [
-        "INVALID_STATE_TRANSITION"
-      ],
-      "category_evidence": {
-        "positive_transitions_same_event_and_source": [],
-        "positive_transitions_same_event": [
-          "T_CHECKOUT"
-        ],
-        "allowed_source_states_for_event": [
-          "BASKET_NONEMPTY"
-        ],
-        "condition_variables": {
-          "cart_items_count": "database"
-        },
-        "http_status": 400
-      },
-      "prefix_mode": "structural",
-      "base_transition_id": "T_CHECKOUT",
-      "mutant_refs": [],
-      "api_reachable": true,
-      "expected_rejection": {
-        "rejected": true,
-        "http_status": 400,
-        "http_status_source": "efsm_model.negative_transitions[NT_CHECKOUT_EMPTY].expected.http_status",
-        "reason": "'checkout' from AUTHENTICATED must be rejected: cart_items_count == 0",
-        "violated_condition": "cart_items_count == 0",
-        "violated_transition_guards": [],
-        "forbidden_backend_effects": [
-          "Tạo đơn từ giỏ của actor"
-        ]
-      },
-      "expected_state_unchanged": true,
-      "expected_data_unchanged": null,
-      "model_note": "[3] Chuyển trạng thái không hợp lệ: checkout khi giỏ rỗng (chưa thêm item). Juice Shop 20.4.0 trả 200 orderConfirmation ⇒ finding logic (đặt được đơn rỗng). Không gắn challenge có tên."
-    },
-    {
-      "path_id": "N007",
-      "path_type": "negative",
-      "strategy": "NEGATIVE",
-      "strategies": [
-        "NEGATIVE"
-      ],
-      "path_key": "T_LOGIN>!NT_ADD_OVER_LIMIT",
-      "goals": [
-        {
-          "type": "negative_transition",
-          "id": "NT_ADD_OVER_LIMIT"
-        }
-      ],
-      "transition_ids": [
-        "T_LOGIN"
-      ],
-      "states": [
-        "ANON",
-        "AUTHENTICATED"
-      ],
-      "structure": "STRUCTURALLY_VALID",
-      "feasibility": "UNKNOWN",
-      "feasibility_detail": {
-        "status": "UNKNOWN",
-        "reason_code": "NO_RUNTIME_CONTEXT",
-        "reason": "No runtime context was supplied; guards cannot be evaluated.",
-        "proof_scope": null,
-        "failed_step": null,
-        "steps": [],
-        "final_state": null,
-        "final_variables": null,
-        "negative_check": null,
-        "witness": null
-      },
-      "security_rule_ids": [
-        "JSR-QTY-02"
-      ],
-      "severity": "MEDIUM",
-      "required_context": {
-        "initial_variables": [
-          "limit_per_user"
-        ],
-        "step_inputs": {},
-        "negative_inputs": [
-          "quantity"
-        ]
-      },
-      "expected_outcome": "REJECT_FINAL_STEP",
-      "steps": [
-        {
-          "step_index": 1,
-          "kind": "transition",
-          "transition_id": "T_LOGIN",
-          "event": "login",
-          "from_state": "ANON",
-          "to_state": "AUTHENTICATED",
-          "expected_outcome": "ACCEPT",
-          "expected_http_status": 200,
-          "required_inputs": [],
-          "rule_ids": []
-        },
-        {
-          "step_index": 2,
-          "kind": "negative_transition",
-          "negative_transition_id": "NT_ADD_OVER_LIMIT",
-          "base_transition_id": "T_ADD_ITEM",
-          "event": "add_item",
-          "from_state": "AUTHENTICATED",
-          "to_state": "AUTHENTICATED",
-          "invalid_condition": "quantity > limit_per_user",
-          "expected_outcome": "REJECT",
-          "expected_http_status": 400,
-          "required_inputs": [
-            "limit_per_user",
-            "quantity"
-          ],
-          "rule_ids": [
-            "JSR-QTY-02"
-          ],
-          "mutant_refs": [],
-          "api_reachable": true
-        }
-      ],
-      "execution": {
-        "status": "NOT_EXECUTED"
-      },
-      "negative_transition_id": "NT_ADD_OVER_LIMIT",
-      "negative_category": "BUSINESS_CONSTRAINT_VIOLATION",
-      "negative_categories": [
-        "BUSINESS_CONSTRAINT_VIOLATION",
-        "GUARD_VIOLATION"
-      ],
-      "category_evidence": {
-        "positive_transitions_same_event_and_source": [
-          "T_ADD_ITEM"
-        ],
-        "positive_transitions_same_event": [
-          "T_ADD_ITEM"
-        ],
-        "allowed_source_states_for_event": [
-          "AUTHENTICATED"
-        ],
-        "condition_variables": {
-          "limit_per_user": "database",
-          "quantity": "request"
-        },
-        "http_status": 400
-      },
-      "prefix_mode": "structural",
-      "base_transition_id": "T_ADD_ITEM",
-      "mutant_refs": [],
-      "api_reachable": true,
-      "expected_rejection": {
-        "rejected": true,
-        "http_status": 400,
-        "http_status_source": "efsm_model.negative_transitions[NT_ADD_OVER_LIMIT].expected.http_status",
-        "reason": "'add_item' from AUTHENTICATED must be rejected: quantity > limit_per_user",
-        "violated_condition": "quantity > limit_per_user",
-        "violated_transition_guards": [],
-        "forbidden_backend_effects": [
-          "INSERT basket_item vào giỏ của actor"
-        ]
-      },
-      "expected_state_unchanged": true,
-      "expected_data_unchanged": null,
-      "model_note": "[5] CA ĐỐI CHỨNG: thêm quá limit_per_user. Juice Shop THỰC THI đúng (400) ⇒ PASS (không lỗi). Tương phản với NT_NEGATIVE_QTY: cùng họ ràng buộc số lượng nhưng PUT không re-validate còn POST thì có."
-    },
-    {
-      "path_id": "N008",
       "path_type": "negative",
       "strategy": "NEGATIVE",
       "strategies": [
@@ -10844,6 +10318,1229 @@
       },
       "expected_state_unchanged": null,
       "expected_data_unchanged": null
+    },
+    {
+      "path_id": "N003",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "T_LOGIN>!NT_ADD_FOREIGN_BASKET",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_ADD_FOREIGN_BASKET"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "severity": "HIGH",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id"
+        ],
+        "step_inputs": {},
+        "negative_inputs": [
+          "target_basket_id"
+        ]
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_ADD_FOREIGN_BASKET",
+          "base_transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "invalid_condition": "target_basket_id != actor_basket_id",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 401,
+          "required_inputs": [
+            "actor_basket_id",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_ADD_FOREIGN_BASKET",
+      "negative_category": "GUARD_VIOLATION",
+      "negative_categories": [
+        "GUARD_VIOLATION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [
+          "T_ADD_ITEM"
+        ],
+        "positive_transitions_same_event": [
+          "T_ADD_ITEM"
+        ],
+        "allowed_source_states_for_event": [
+          "AUTHENTICATED"
+        ],
+        "condition_variables": {
+          "actor_basket_id": "session",
+          "target_basket_id": "request"
+        },
+        "http_status": 401
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_ADD_ITEM",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 401,
+        "http_status_source": "efsm_model.negative_transitions[NT_ADD_FOREIGN_BASKET].expected.http_status",
+        "reason": "'add_item' from AUTHENTICATED must be rejected: target_basket_id != actor_basket_id",
+        "violated_condition": "target_basket_id != actor_basket_id",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "INSERT basket_item"
+        ]
+      },
+      "expected_state_unchanged": null,
+      "expected_data_unchanged": null,
+      "model_note": "Vector POST BasketId lạ. Ground truth challenge = UNKNOWN (một vector bị chặn không chứng minh toàn challenge)."
+    },
+    {
+      "path_id": "N004",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>!NT_MODIFY_FOREIGN_ITEM",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_MODIFY_FOREIGN_ITEM"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN",
+        "T_ADD_ITEM"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED",
+        "BASKET_NONEMPTY"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "severity": "HIGH",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id",
+          "cart_items_count",
+          "item_owner_basket_id",
+          "limit_per_user",
+          "product_exists",
+          "stock"
+        ],
+        "step_inputs": {
+          "2": [
+            "quantity",
+            "target_basket_id"
+          ]
+        },
+        "negative_inputs": []
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "cart_items_count",
+            "limit_per_user",
+            "product_exists",
+            "quantity",
+            "stock",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 3,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_MODIFY_FOREIGN_ITEM",
+          "base_transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "invalid_condition": "item_owner_basket_id != actor_basket_id",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 401,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_MODIFY_FOREIGN_ITEM",
+      "negative_category": "BUSINESS_CONSTRAINT_VIOLATION",
+      "negative_categories": [
+        "BUSINESS_CONSTRAINT_VIOLATION",
+        "GUARD_VIOLATION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [
+          "T_UPDATE_ITEM"
+        ],
+        "positive_transitions_same_event": [
+          "T_UPDATE_ITEM"
+        ],
+        "allowed_source_states_for_event": [
+          "BASKET_NONEMPTY"
+        ],
+        "condition_variables": {
+          "actor_basket_id": "session",
+          "item_owner_basket_id": "database"
+        },
+        "http_status": 401
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_UPDATE_ITEM",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 401,
+        "http_status_source": "efsm_model.negative_transitions[NT_MODIFY_FOREIGN_ITEM].expected.http_status",
+        "reason": "'update_item' from BASKET_NONEMPTY must be rejected: item_owner_basket_id != actor_basket_id",
+        "violated_condition": "item_owner_basket_id != actor_basket_id",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "UPDATE basket_item.quantity"
+        ]
+      },
+      "expected_state_unchanged": null,
+      "expected_data_unchanged": null,
+      "model_note": "BOLA ghi theo item id — finding ngoài danh mục challenge."
+    },
+    {
+      "path_id": "N005",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>!NT_DELETE_FOREIGN_ITEM",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_DELETE_FOREIGN_ITEM"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN",
+        "T_ADD_ITEM"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED",
+        "BASKET_NONEMPTY"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "severity": "HIGH",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id",
+          "cart_items_count",
+          "item_owner_basket_id",
+          "limit_per_user",
+          "product_exists",
+          "stock"
+        ],
+        "step_inputs": {
+          "2": [
+            "quantity",
+            "target_basket_id"
+          ]
+        },
+        "negative_inputs": []
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "cart_items_count",
+            "limit_per_user",
+            "product_exists",
+            "quantity",
+            "stock",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 3,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_DELETE_FOREIGN_ITEM",
+          "base_transition_id": "T_DELETE_ITEM",
+          "event": "delete_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "invalid_condition": "item_owner_basket_id != actor_basket_id",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 401,
+          "required_inputs": [
+            "actor_basket_id",
+            "item_owner_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_DELETE_FOREIGN_ITEM",
+      "negative_category": "BUSINESS_CONSTRAINT_VIOLATION",
+      "negative_categories": [
+        "BUSINESS_CONSTRAINT_VIOLATION",
+        "GUARD_VIOLATION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [
+          "T_DELETE_ITEM"
+        ],
+        "positive_transitions_same_event": [
+          "T_DELETE_ITEM"
+        ],
+        "allowed_source_states_for_event": [
+          "BASKET_NONEMPTY"
+        ],
+        "condition_variables": {
+          "actor_basket_id": "session",
+          "item_owner_basket_id": "database"
+        },
+        "http_status": 401
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_DELETE_ITEM",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 401,
+        "http_status_source": "efsm_model.negative_transitions[NT_DELETE_FOREIGN_ITEM].expected.http_status",
+        "reason": "'delete_item' from BASKET_NONEMPTY must be rejected: item_owner_basket_id != actor_basket_id",
+        "violated_condition": "item_owner_basket_id != actor_basket_id",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "DELETE basket_item"
+        ]
+      },
+      "expected_state_unchanged": null,
+      "expected_data_unchanged": null,
+      "model_note": "BOLA xóa theo item id — finding ngoài danh mục challenge."
+    },
+    {
+      "path_id": "N006",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>!NT_NEGATIVE_QTY",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_NEGATIVE_QTY"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN",
+        "T_ADD_ITEM"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED",
+        "BASKET_NONEMPTY"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-QTY-01"
+      ],
+      "severity": "HIGH",
+      "required_context": {
+        "initial_variables": [
+          "actor_basket_id",
+          "cart_items_count",
+          "limit_per_user",
+          "product_exists",
+          "stock"
+        ],
+        "step_inputs": {
+          "2": [
+            "quantity",
+            "target_basket_id"
+          ]
+        },
+        "negative_inputs": [
+          "quantity"
+        ]
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "BASKET_NONEMPTY",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [
+            "actor_basket_id",
+            "cart_items_count",
+            "limit_per_user",
+            "product_exists",
+            "quantity",
+            "stock",
+            "target_basket_id"
+          ],
+          "rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ]
+        },
+        {
+          "step_index": 3,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_NEGATIVE_QTY",
+          "base_transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "BASKET_NONEMPTY",
+          "to_state": "BASKET_NONEMPTY",
+          "invalid_condition": "quantity <= 0",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 422,
+          "required_inputs": [
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-QTY-01"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_NEGATIVE_QTY",
+      "negative_category": "INPUT_VALIDATION_VIOLATION",
+      "negative_categories": [
+        "INPUT_VALIDATION_VIOLATION",
+        "GUARD_VIOLATION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [
+          "T_UPDATE_ITEM"
+        ],
+        "positive_transitions_same_event": [
+          "T_UPDATE_ITEM"
+        ],
+        "allowed_source_states_for_event": [
+          "BASKET_NONEMPTY"
+        ],
+        "condition_variables": {
+          "quantity": "request"
+        },
+        "http_status": 422
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_UPDATE_ITEM",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 422,
+        "http_status_source": "efsm_model.negative_transitions[NT_NEGATIVE_QTY].expected.http_status",
+        "reason": "'update_item' from BASKET_NONEMPTY must be rejected: quantity <= 0",
+        "violated_condition": "quantity <= 0",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "UPDATE basket_item.quantity"
+        ]
+      },
+      "expected_state_unchanged": null,
+      "expected_data_unchanged": null
+    },
+    {
+      "path_id": "N007",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "T_LOGIN>!NT_ADD_OVER_LIMIT",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_ADD_OVER_LIMIT"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-QTY-02"
+      ],
+      "severity": "MEDIUM",
+      "required_context": {
+        "initial_variables": [
+          "limit_per_user"
+        ],
+        "step_inputs": {},
+        "negative_inputs": [
+          "quantity"
+        ]
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_ADD_OVER_LIMIT",
+          "base_transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "invalid_condition": "quantity > limit_per_user",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 400,
+          "required_inputs": [
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-QTY-02"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_ADD_OVER_LIMIT",
+      "negative_category": "BUSINESS_CONSTRAINT_VIOLATION",
+      "negative_categories": [
+        "BUSINESS_CONSTRAINT_VIOLATION",
+        "GUARD_VIOLATION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [
+          "T_ADD_ITEM"
+        ],
+        "positive_transitions_same_event": [
+          "T_ADD_ITEM"
+        ],
+        "allowed_source_states_for_event": [
+          "AUTHENTICATED"
+        ],
+        "condition_variables": {
+          "limit_per_user": "database",
+          "quantity": "request"
+        },
+        "http_status": 400
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_ADD_ITEM",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 400,
+        "http_status_source": "efsm_model.negative_transitions[NT_ADD_OVER_LIMIT].expected.http_status",
+        "reason": "'add_item' from AUTHENTICATED must be rejected: quantity > limit_per_user",
+        "violated_condition": "quantity > limit_per_user",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "INSERT basket_item"
+        ]
+      },
+      "expected_state_unchanged": null,
+      "expected_data_unchanged": null,
+      "model_note": "Đối chứng: thêm quá limit; giá trị vi phạm do BỘ GIẢI sinh (quantity > limit_per_user)."
+    },
+    {
+      "path_id": "N008",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "T_LOGIN>!NT_CHECKOUT_EMPTY",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_CHECKOUT_EMPTY"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-CHECKOUT-01"
+      ],
+      "severity": "LOW",
+      "required_context": {
+        "initial_variables": [
+          "cart_items_count"
+        ],
+        "step_inputs": {},
+        "negative_inputs": []
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_CHECKOUT_EMPTY",
+          "base_transition_id": "T_CHECKOUT",
+          "event": "checkout",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "invalid_condition": "cart_items_count == 0",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 400,
+          "required_inputs": [
+            "cart_items_count"
+          ],
+          "rule_ids": [
+            "JSR-CHECKOUT-01"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_CHECKOUT_EMPTY",
+      "negative_category": "INVALID_STATE_TRANSITION",
+      "negative_categories": [
+        "INVALID_STATE_TRANSITION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [],
+        "positive_transitions_same_event": [
+          "T_CHECKOUT"
+        ],
+        "allowed_source_states_for_event": [
+          "BASKET_NONEMPTY"
+        ],
+        "condition_variables": {
+          "cart_items_count": "database"
+        },
+        "http_status": 400
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_CHECKOUT",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 400,
+        "http_status_source": "efsm_model.negative_transitions[NT_CHECKOUT_EMPTY].expected.http_status",
+        "reason": "'checkout' from AUTHENTICATED must be rejected: cart_items_count == 0",
+        "violated_condition": "cart_items_count == 0",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "Tạo đơn từ giỏ"
+        ]
+      },
+      "expected_state_unchanged": null,
+      "expected_data_unchanged": null,
+      "model_note": "[3] MISSING_PRECONDITION: checkout giỏ rỗng; postcondition xác minh đơn RỖNG thực sự được tạo (order-history)."
+    },
+    {
+      "path_id": "N009",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "T_LOGIN>!NT_UPDATE_NONEXISTENT_ITEM",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_UPDATE_NONEXISTENT_ITEM"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "severity": "LOW",
+      "required_context": {
+        "initial_variables": [
+          "target_item_exists"
+        ],
+        "step_inputs": {},
+        "negative_inputs": []
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_UPDATE_NONEXISTENT_ITEM",
+          "base_transition_id": "T_UPDATE_ITEM",
+          "event": "update_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "invalid_condition": "target_item_exists == 0",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 404,
+          "required_inputs": [
+            "target_item_exists"
+          ],
+          "rule_ids": [
+            "JSR-LIFECYCLE-01"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_UPDATE_NONEXISTENT_ITEM",
+      "negative_category": "INVALID_STATE_TRANSITION",
+      "negative_categories": [
+        "INVALID_STATE_TRANSITION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [],
+        "positive_transitions_same_event": [
+          "T_UPDATE_ITEM"
+        ],
+        "allowed_source_states_for_event": [
+          "BASKET_NONEMPTY"
+        ],
+        "condition_variables": {
+          "target_item_exists": "database"
+        },
+        "http_status": 404
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_UPDATE_ITEM",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 404,
+        "http_status_source": "efsm_model.negative_transitions[NT_UPDATE_NONEXISTENT_ITEM].expected.http_status",
+        "reason": "'update_item' from AUTHENTICATED must be rejected: target_item_exists == 0",
+        "violated_condition": "target_item_exists == 0",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "UPDATE basket_item.quantity"
+        ]
+      },
+      "expected_state_unchanged": null,
+      "expected_data_unchanged": null,
+      "model_note": "[3]/[4] Thao tác trên dòng giỏ KHÔNG tồn tại. Mong đợi 404 lịch sự; Juice Shop trả 500 ⇒ finding xử-lý-lỗi."
+    },
+    {
+      "path_id": "N010",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "T_LOGIN>!NT_ADD_NONEXISTENT_PRODUCT",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_ADD_NONEXISTENT_PRODUCT"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "severity": "LOW",
+      "required_context": {
+        "initial_variables": [
+          "product_exists"
+        ],
+        "step_inputs": {},
+        "negative_inputs": []
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_ADD_NONEXISTENT_PRODUCT",
+          "base_transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "invalid_condition": "product_exists == 0",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 404,
+          "required_inputs": [
+            "product_exists"
+          ],
+          "rule_ids": [
+            "JSR-LIFECYCLE-01"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_ADD_NONEXISTENT_PRODUCT",
+      "negative_category": "BUSINESS_CONSTRAINT_VIOLATION",
+      "negative_categories": [
+        "BUSINESS_CONSTRAINT_VIOLATION",
+        "GUARD_VIOLATION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [
+          "T_ADD_ITEM"
+        ],
+        "positive_transitions_same_event": [
+          "T_ADD_ITEM"
+        ],
+        "allowed_source_states_for_event": [
+          "AUTHENTICATED"
+        ],
+        "condition_variables": {
+          "product_exists": "database"
+        },
+        "http_status": 404
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_ADD_ITEM",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 404,
+        "http_status_source": "efsm_model.negative_transitions[NT_ADD_NONEXISTENT_PRODUCT].expected.http_status",
+        "reason": "'add_item' from AUTHENTICATED must be rejected: product_exists == 0",
+        "violated_condition": "product_exists == 0",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "INSERT basket_item"
+        ]
+      },
+      "expected_state_unchanged": null,
+      "expected_data_unchanged": null,
+      "model_note": "[4] Thêm ProductId KHÔNG tồn tại. Mong đợi 404; Juice Shop trả 500 ⇒ finding xử-lý-lỗi."
+    },
+    {
+      "path_id": "N011",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "T_LOGIN>!NT_DELETE_NONEXISTENT_ITEM",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_DELETE_NONEXISTENT_ITEM"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "severity": "LOW",
+      "required_context": {
+        "initial_variables": [
+          "target_item_exists"
+        ],
+        "step_inputs": {},
+        "negative_inputs": []
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_DELETE_NONEXISTENT_ITEM",
+          "base_transition_id": "T_DELETE_ITEM",
+          "event": "delete_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "invalid_condition": "target_item_exists == 0",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 404,
+          "required_inputs": [
+            "target_item_exists"
+          ],
+          "rule_ids": [
+            "JSR-LIFECYCLE-01"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_DELETE_NONEXISTENT_ITEM",
+      "negative_category": "INVALID_STATE_TRANSITION",
+      "negative_categories": [
+        "INVALID_STATE_TRANSITION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [],
+        "positive_transitions_same_event": [
+          "T_DELETE_ITEM"
+        ],
+        "allowed_source_states_for_event": [
+          "BASKET_NONEMPTY"
+        ],
+        "condition_variables": {
+          "target_item_exists": "database"
+        },
+        "http_status": 404
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_DELETE_ITEM",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 404,
+        "http_status_source": "efsm_model.negative_transitions[NT_DELETE_NONEXISTENT_ITEM].expected.http_status",
+        "reason": "'delete_item' from AUTHENTICATED must be rejected: target_item_exists == 0",
+        "violated_condition": "target_item_exists == 0",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "DELETE basket_item"
+        ]
+      },
+      "expected_state_unchanged": null,
+      "expected_data_unchanged": null,
+      "model_note": "[5] ĐỐI CHỨNG vòng đời: xóa dòng giỏ KHÔNG tồn tại; Juice Shop trả 404 ĐÚNG ⇒ PASS."
     }
   ]
 }

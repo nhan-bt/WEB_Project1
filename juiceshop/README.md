@@ -7,6 +7,8 @@ Mô hình (`efsm_model.json`) và luật (`security_rules.json`) đặc tả **h
 
 `GET /api/Challenges` của Juice Shop chỉ dùng làm **ground truth để chấm điểm** (recall/precision) sau khi chạy, **không** dùng làm oracle khi phát hiện lỗi.
 
+> **Giai đoạn 3 (mở rộng phạm vi lỗi)**: xem `juiceshop/STAGE_3_COMPLETION_REPORT.md`. Hiện có 11 negative transition (2 nhóm LIMITS_AUTHORIZATION / STATE_RESOURCE_LIFECYCLE), 37 test case tự sinh → 8 FAIL (có bằng chứng tiền/hậu điều kiện) + 3 đối chứng PASS; property-level TP=3/TN=0/FP=0/FN=0 (Manipulate Basket = UNKNOWN, loại khỏi mẫu số). Bảng dưới là tóm tắt rút gọn.
+
 ## Phạm vi hiện tại (test case tự sinh; negative transition → quan sát 20.4.0-SNAPSHOT)
 | Negative | Challenge | Quy tắc | Kỳ vọng | Quan sát | Verdict |
 |---|---|---|---|---|---|
