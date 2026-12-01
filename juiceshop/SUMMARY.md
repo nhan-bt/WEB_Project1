@@ -34,7 +34,7 @@ Quy trình sinh test case tự động bằng chính các công cụ của bộ:
 - **Tự sinh dữ liệu/test case**: `juiceshop/generate_cases.py` biến mỗi đường thành test case chạy được, **tái dùng Guard Evaluator + bộ giải guard** của `test_data_generator.py` để chọn `quantity` hợp lệ (bước dương) / vi phạm (NT_NEGATIVE_QTY). BOLA hiện thực bằng `subject=other` (actor attacker, `target_basket_id = $var:victim.bid`); mass assignment bằng cờ `requested_privileged`. Bỏ qua bước đăng nhập (profile lo). Không dùng phần mô phỏng trạng thái gắn-BShop (`catalog`/`cart`/`stock`) của `test_data_generator.py`.
 - **Tự ánh xạ + thực thi**: `api_test_executor.py` (target profile) tự dựng request từ `model.api` + mapping, gửi, ghi nhận.
 
-Kết quả trên test case tự sinh **trùng khớp** bản viết tay trước đó: 3 lỗi phát hiện, recall/precision = 1.00 (mức thuộc tính). Toàn bộ quy trình có test hồi quy offline (`tests/test_juiceshop_pipeline.py`, mock, không cần Docker).
+Kết quả trên test case tự sinh (sau mở rộng, xem 2.6): 5 lỗi phát hiện + 1 ca đối chứng PASS, recall/precision = 1.00 (xem mục 3). Toàn bộ quy trình có test hồi quy offline (`tests/test_juiceshop_pipeline.py`, mock, không cần Docker).
 
 ### 2.3. Result Validator tổng quát
 - `assertion_validator.py`: Result Validator **tổng quát**, viết tách khỏi `result_validator.py` của BShop (vì validator BShop suy oracle từ shadow-state EFSM nên gắn chặt BShop). Validator mới đọc **oracle tự mô tả** trong `steps[].expected` (`outcome` ∈ REJECT / ACCEPT_BUT_SANITIZED / ACCEPT; dải `http_status`; `assert_response` bằng JSONPath), ra PASS / FAIL / SKIPPED / INCONCLUSIVE theo cùng định dạng. Với test bảo mật âm: **FAIL = vi phạm thuộc tính = phát hiện lỗi**. Thiếu dữ liệu quan sát ⇒ INCONCLUSIVE, không tự PASS.
@@ -45,27 +45,34 @@ Kết quả trên test case tự sinh **trùng khớp** bản viết tay trướ
   - Cờ `solved` của `GET /api/Challenges` (độc lập, nhưng đo việc **hoàn tất toàn bộ chuỗi khai thác**).
 - `GET /api/Challenges` **chỉ dùng chấm điểm sau khi chạy**, không bao giờ làm oracle lúc phát hiện lỗi (tránh thiên lệch).
 
+### 2.6. Mở rộng phạm vi lỗi (BOLA item-id + Payback hoàn chỉnh)
+- **[4] BOLA theo item id**: thêm `T_DELETE_ITEM` + negative `NT_MODIFY_FOREIGN_ITEM` (PUT) / `NT_DELETE_FOREIGN_ITEM` (DELETE), `subject=other`. Victim thêm item (capture `basket_item_id`), attacker sửa/xóa item đó bằng `$var:basket_item_id`. Juice Shop 20.4.0 **không kiểm sở hữu theo item id** → cả hai trả 200 ⇒ lỗi THẬT. Đây là lỗi NGOÀI danh mục challenge (cờ `/api/Challenges` không bật), nên `juice_shop_challenge=null`: báo là lỗi nhưng không chấm vào recall/precision theo challenge.
+- **[1] Payback hoàn chỉnh**: thêm `T_CHECKOUT` + cơ chế `impact_followup` trên negative (chạy tiếp một transition sau bước vi phạm để chứng minh tác động). `NT_NEGATIVE_QTY` dùng `witness: {quantity: -100}` rồi checkout ⇒ đặt được đơn tổng-âm ⇒ cờ `solved` của Payback Time bật.
+- **[2] Xác minh lại Manipulate Basket**: vector của challenge (POST/PUT đổi BasketId) ở 20.4.0 bị chặn (401/400) ⇒ giữ `NT_ADD_FOREIGN_BASKET` làm **ca đối chứng âm** (phải PASS). Ground truth challenge này = không vuln.
+
 ## 3. Kết quả
 
-Chạy 4 test case trên Juice Shop thật:
+Chạy 32 test case **tự sinh** trên Juice Shop thật (6 âm + 26 dương smoke/đối chứng); 118 bước, 0 lỗi kỹ thuật:
 
-| Challenge | Loại lỗi | Hành vi quan sát | Verdict | `solved` (live) |
-|---|---|---|---|---|
-| View Basket | BOLA đọc | attacker `GET /rest/basket/{victim.bid}` → 200, trả giỏ victim | **FAIL (lỗi)** | true |
-| Payback Time | Ràng buộc miền | `PUT /api/BasketItems/{id}` quantity = −100 → 200, lưu số âm | **FAIL (lỗi)** | false |
-| Admin Registration | Mass assignment | `POST /api/Users` role=admin → 201, `role=admin` | **FAIL (lỗi)** | true |
-| Manipulate Basket | BOLA ghi | attacker POST vào giỏ victim → 401 (bị chặn) | PASS (không lỗi) | false |
+| Negative | Challenge | Loại lỗi | Hành vi quan sát | Verdict | `solved` |
+|---|---|---|---|---|---|
+| NT_VIEW_FOREIGN_BASKET | View Basket | BOLA đọc | attacker GET giỏ victim → 200 | **FAIL** | yes |
+| NT_REGISTER_PRIVILEGED | Admin Registration | Mass assignment | role=admin → `role=admin` | **FAIL** | yes |
+| NT_NEGATIVE_QTY (+checkout) | Payback Time | Ràng buộc miền | qty −100 → 200, checkout đơn tổng-âm | **FAIL** | yes |
+| NT_ADD_FOREIGN_BASKET | Manipulate Basket | BOLA ghi (POST) | → 401 (chặn) | PASS (đối chứng) | no |
+| NT_MODIFY_FOREIGN_ITEM | — (BOLA độc lập) | BOLA ghi (PUT item) | → 200, sửa item victim | **FAIL** | — |
+| NT_DELETE_FOREIGN_ITEM | — (BOLA độc lập) | BOLA xóa (DELETE item) | → 200, xóa item victim | **FAIL** | — |
 
-**Phát hiện 3 lỗi thật; 1 kiểm soát được thực thi đúng được báo là không-lỗi** — công cụ không báo bừa.
+**5 lỗi phát hiện** (3 challenge có tên + 2 BOLA item-id độc lập); **1 ca đối chứng PASS** (Manipulate Basket POST, được chặn đúng) — công cụ không báo bừa.
 
-Độ đo trên 4 challenge:
+Độ đo trên 4 challenge có tên:
 
 | Nguồn ground truth | Recall | Precision | F1 |
 |---|---|---|---|
 | Nhãn mức thuộc tính (`ground_truth.json`) | **1.00** | **1.00** | **1.00** |
-| Cờ `solved` của `/api/Challenges` | 1.00 | 0.67 | 0.80 |
+| Cờ `solved` của `/api/Challenges` | **1.00** | **1.00** | **1.00** |
 
-Chênh lệch ở cột `solved`: Payback Time được công cụ bắt đúng ở mức thuộc tính (số lượng âm được chấp nhận), nhưng challenge chỉ `solved` khi đặt được đơn hàng làm giàu hoàn chỉnh (test dừng ở bước PUT, chưa checkout). Đây là **tính chất khác nhau của hai oracle, không phải báo sai**.
+Sau khi hoàn thiện Payback Time (checkout đơn tổng-âm), cờ `solved` khớp hoàn toàn ⇒ precision theo cờ `solved` lên 1.00 (trước là 0.67). Hai lỗi BOLA item-id được báo riêng như finding ngoài danh mục challenge.
 
 ## 4. Giới hạn hiện tại
 - **Phạm vi 4 challenge**, tập trung BOLA / mass assignment / ràng buộc miền. Chưa mở rộng sang coupon/ví/deluxe, trạng thái đơn không hợp lệ, v.v.

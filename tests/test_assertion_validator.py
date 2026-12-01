@@ -162,10 +162,9 @@ class TestEndToEndOnCapturedFiles:
 
     def test_captured_juiceshop_results(self):
         doc = validate_files(ROOT / "juiceshop" / "test_cases.json", ROOT / "juiceshop" / "test_execution_results.json")
-        assert doc["summary"]["by_verdict"].get(FAIL) == 3
-        assert doc["summary"]["faults_detected"] == 3
-        challenges = {f["challenge"] for f in doc["summary"]["faults"]}
-        assert challenges == {"View Basket", "Payback Time", "Admin Registration"}
+        assert doc["summary"]["faults_detected"] == 5  # 3 challenge có tên + 2 BOLA item-id độc lập
+        named = {f["challenge"] for f in doc["summary"]["faults"] if f["challenge"]}
+        assert named == {"View Basket", "Payback Time", "Admin Registration"}
 
     def test_cli(self, tmp_path, capsys):
         out = tmp_path / "v.json"
@@ -174,5 +173,5 @@ class TestEndToEndOnCapturedFiles:
                    "--output", str(out), "--fail-on-fault"])
         assert rc == 1  # có FAIL
         doc = json.loads(out.read_text(encoding="utf-8"))
-        assert doc["summary"]["faults_detected"] == 3
-        assert "faults_detected=3" in capsys.readouterr().out
+        assert doc["summary"]["faults_detected"] == 5
+        assert "faults_detected=5" in capsys.readouterr().out

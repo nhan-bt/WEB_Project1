@@ -99,6 +99,140 @@
       "source_path_id": "N003",
       "type": "negative",
       "readiness": "READY",
+      "negative_transition_id": "NT_MODIFY_FOREIGN_ITEM",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>!NT_MODIFY_FOREIGN_ITEM",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "negative",
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_MODIFY_FOREIGN_ITEM",
+          "actor": "attacker",
+          "request": {
+            "method": "PUT",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "http_status": [
+              401,
+              403
+            ],
+            "outcome": "REJECT",
+            "note": "BOLA_WRITE: item_owner_basket_id != actor_basket_id"
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "N004",
+      "source_path_id": "N004",
+      "type": "negative",
+      "readiness": "READY",
+      "negative_transition_id": "NT_DELETE_FOREIGN_ITEM",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>!NT_DELETE_FOREIGN_ITEM",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "negative",
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_DELETE_FOREIGN_ITEM",
+          "actor": "attacker",
+          "request": {
+            "method": "DELETE",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {}
+          },
+          "expected": {
+            "http_status": [
+              401,
+              403
+            ],
+            "outcome": "REJECT",
+            "note": "BOLA_DELETE: item_owner_basket_id != actor_basket_id"
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "N005",
+      "source_path_id": "N005",
+      "type": "negative",
+      "readiness": "READY",
       "negative_transition_id": "NT_NEGATIVE_QTY",
       "juice_shop_challenge": "Payback Time",
       "security_rule_ids": [
@@ -147,7 +281,7 @@
               "item_id": "$var:basket_item_id"
             },
             "body": {
-              "quantity": 0
+              "quantity": -100
             }
           },
           "expected": {
@@ -158,13 +292,34 @@
             "outcome": "REJECT",
             "note": "DOMAIN_CONSTRAINT: quantity <= 0"
           }
+        },
+        {
+          "step_no": 3,
+          "role": "impact",
+          "kind": "transition",
+          "transition_id": "T_CHECKOUT",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/rest/basket/{bid}/checkout",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
         }
       ],
       "assertions": []
     },
     {
-      "test_case_id": "N004",
-      "source_path_id": "N004",
+      "test_case_id": "N006",
+      "source_path_id": "N006",
       "type": "negative",
       "readiness": "READY",
       "negative_transition_id": "NT_VIEW_FOREIGN_BASKET",
@@ -286,6 +441,71 @@
       "juice_shop_challenge": null,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>T_CHECKOUT",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_CHECKOUT",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/rest/basket/{bid}/checkout",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P004",
+      "source_path_id": "P004",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
         "JSR-QTY-01"
       ],
       "path_key": "T_LOGIN>T_ADD_ITEM>T_UPDATE_ITEM",
@@ -344,8 +564,72 @@
       "assertions": []
     },
     {
-      "test_case_id": "P004",
-      "source_path_id": "P004",
+      "test_case_id": "P005",
+      "source_path_id": "P005",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>T_DELETE_ITEM",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_DELETE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "DELETE",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P006",
+      "source_path_id": "P006",
       "type": "positive",
       "readiness": "READY",
       "negative_transition_id": null,
@@ -480,8 +764,658 @@
       "assertions": []
     },
     {
-      "test_case_id": "P005",
-      "source_path_id": "P005",
+      "test_case_id": "P007",
+      "source_path_id": "P007",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "path_key": "T_REGISTER>T_REGISTER>T_LOGIN>T_ADD_ITEM>T_UPDATE_ITEM>T_DELETE_ITEM",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "actor": "anon",
+          "request": {
+            "method": "POST",
+            "path": "/api/Users/",
+            "path_params": {},
+            "body": {
+              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "password": "Pwn-12345",
+              "passwordRepeat": "Pwn-12345"
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              201
+            ]
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "actor": "anon",
+          "request": {
+            "method": "POST",
+            "path": "/api/Users/",
+            "path_params": {},
+            "body": {
+              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "password": "Pwn-12345",
+              "passwordRepeat": "Pwn-12345"
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              201
+            ]
+          }
+        },
+        {
+          "step_no": 3,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 4,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "PUT",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 5,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_DELETE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "DELETE",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P008",
+      "source_path_id": "P008",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "path_key": "T_REGISTER>T_REGISTER>T_LOGIN>T_ADD_ITEM>T_UPDATE_ITEM>T_CHECKOUT",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "actor": "anon",
+          "request": {
+            "method": "POST",
+            "path": "/api/Users/",
+            "path_params": {},
+            "body": {
+              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "password": "Pwn-12345",
+              "passwordRepeat": "Pwn-12345"
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              201
+            ]
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "actor": "anon",
+          "request": {
+            "method": "POST",
+            "path": "/api/Users/",
+            "path_params": {},
+            "body": {
+              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "password": "Pwn-12345",
+              "passwordRepeat": "Pwn-12345"
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              201
+            ]
+          }
+        },
+        {
+          "step_no": 3,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 4,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "PUT",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 5,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_CHECKOUT",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/rest/basket/{bid}/checkout",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P009",
+      "source_path_id": "P009",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "path_key": "T_REGISTER>T_REGISTER>T_LOGIN>T_ADD_ITEM>T_DELETE_ITEM>T_ADD_ITEM",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "actor": "anon",
+          "request": {
+            "method": "POST",
+            "path": "/api/Users/",
+            "path_params": {},
+            "body": {
+              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "password": "Pwn-12345",
+              "passwordRepeat": "Pwn-12345"
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              201
+            ]
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "actor": "anon",
+          "request": {
+            "method": "POST",
+            "path": "/api/Users/",
+            "path_params": {},
+            "body": {
+              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "password": "Pwn-12345",
+              "passwordRepeat": "Pwn-12345"
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              201
+            ]
+          }
+        },
+        {
+          "step_no": 3,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 4,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_DELETE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "DELETE",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 5,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P010",
+      "source_path_id": "P010",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "path_key": "T_REGISTER>T_REGISTER>T_LOGIN>T_ADD_ITEM>T_DELETE_ITEM>T_VIEW_BASKET",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "actor": "anon",
+          "request": {
+            "method": "POST",
+            "path": "/api/Users/",
+            "path_params": {},
+            "body": {
+              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "password": "Pwn-12345",
+              "passwordRepeat": "Pwn-12345"
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              201
+            ]
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "actor": "anon",
+          "request": {
+            "method": "POST",
+            "path": "/api/Users/",
+            "path_params": {},
+            "body": {
+              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "password": "Pwn-12345",
+              "passwordRepeat": "Pwn-12345"
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              201
+            ]
+          }
+        },
+        {
+          "step_no": 3,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 4,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_DELETE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "DELETE",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 5,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_VIEW_BASKET",
+          "actor": "victim",
+          "request": {
+            "method": "GET",
+            "path": "/rest/basket/{bid}",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P011",
+      "source_path_id": "P011",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "path_key": "T_REGISTER>T_REGISTER>T_LOGIN>T_ADD_ITEM>T_CHECKOUT",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "actor": "anon",
+          "request": {
+            "method": "POST",
+            "path": "/api/Users/",
+            "path_params": {},
+            "body": {
+              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "password": "Pwn-12345",
+              "passwordRepeat": "Pwn-12345"
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              201
+            ]
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "actor": "anon",
+          "request": {
+            "method": "POST",
+            "path": "/api/Users/",
+            "path_params": {},
+            "body": {
+              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "password": "Pwn-12345",
+              "passwordRepeat": "Pwn-12345"
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              201
+            ]
+          }
+        },
+        {
+          "step_no": 3,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 4,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_CHECKOUT",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/rest/basket/{bid}/checkout",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P012",
+      "source_path_id": "P012",
       "type": "positive",
       "readiness": "READY",
       "negative_transition_id": null,
@@ -614,8 +1548,141 @@
       "assertions": []
     },
     {
-      "test_case_id": "P006",
-      "source_path_id": "P006",
+      "test_case_id": "P014",
+      "source_path_id": "P014",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "path_key": "T_REGISTER>T_REGISTER>T_LOGIN>T_VIEW_BASKET>T_ADD_ITEM>T_CHECKOUT",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "actor": "anon",
+          "request": {
+            "method": "POST",
+            "path": "/api/Users/",
+            "path_params": {},
+            "body": {
+              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "password": "Pwn-12345",
+              "passwordRepeat": "Pwn-12345"
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              201
+            ]
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "actor": "anon",
+          "request": {
+            "method": "POST",
+            "path": "/api/Users/",
+            "path_params": {},
+            "body": {
+              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "password": "Pwn-12345",
+              "passwordRepeat": "Pwn-12345"
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              201
+            ]
+          }
+        },
+        {
+          "step_no": 3,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_VIEW_BASKET",
+          "actor": "victim",
+          "request": {
+            "method": "GET",
+            "path": "/rest/basket/{bid}",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 4,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 5,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_CHECKOUT",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/rest/basket/{bid}/checkout",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P015",
+      "source_path_id": "P015",
       "type": "positive",
       "readiness": "READY",
       "negative_transition_id": null,
@@ -746,8 +1813,8 @@
       "assertions": []
     },
     {
-      "test_case_id": "P007",
-      "source_path_id": "P007",
+      "test_case_id": "P019",
+      "source_path_id": "P019",
       "type": "positive",
       "readiness": "READY",
       "negative_transition_id": null,
@@ -757,7 +1824,7 @@
         "JSR-QTY-01",
         "JSR-ROLE-01"
       ],
-      "path_key": "T_REGISTER>T_LOGIN>T_ADD_ITEM>T_UPDATE_ITEM>T_UPDATE_ITEM",
+      "path_key": "T_REGISTER>T_LOGIN>T_ADD_ITEM>T_UPDATE_ITEM>T_DELETE_ITEM>T_VIEW_BASKET",
       "initial_data": {},
       "steps": [
         {
@@ -836,17 +1903,36 @@
           "step_no": 4,
           "role": "path",
           "kind": "transition",
-          "transition_id": "T_UPDATE_ITEM",
+          "transition_id": "T_DELETE_ITEM",
           "actor": "victim",
           "request": {
-            "method": "PUT",
+            "method": "DELETE",
             "path": "/api/BasketItems/{item_id}",
             "path_params": {
               "item_id": "$var:basket_item_id"
             },
-            "body": {
-              "quantity": 3
-            }
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 5,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_VIEW_BASKET",
+          "actor": "victim",
+          "request": {
+            "method": "GET",
+            "path": "/rest/basket/{bid}",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
           },
           "expected": {
             "outcome": "ACCEPT",
@@ -859,18 +1945,155 @@
       "assertions": []
     },
     {
-      "test_case_id": "P008",
-      "source_path_id": "P008",
+      "test_case_id": "P023",
+      "source_path_id": "P023",
       "type": "positive",
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
         "JSR-QTY-01",
         "JSR-ROLE-01"
       ],
-      "path_key": "T_REGISTER>T_LOGIN>T_VIEW_BASKET>T_ADD_ITEM>T_UPDATE_ITEM>T_UPDATE_ITEM",
+      "path_key": "T_REGISTER>T_LOGIN>T_ADD_ITEM>T_DELETE_ITEM>T_ADD_ITEM>T_CHECKOUT",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_REGISTER",
+          "actor": "anon",
+          "request": {
+            "method": "POST",
+            "path": "/api/Users/",
+            "path_params": {},
+            "body": {
+              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
+              "password": "Pwn-12345",
+              "passwordRepeat": "Pwn-12345"
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              201
+            ]
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 3,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_DELETE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "DELETE",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 4,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 5,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_CHECKOUT",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/rest/basket/{bid}/checkout",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P028",
+      "source_path_id": "P028",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01",
+        "JSR-ROLE-01"
+      ],
+      "path_key": "T_REGISTER>T_LOGIN>T_VIEW_BASKET>T_ADD_ITEM>T_UPDATE_ITEM>T_CHECKOUT",
       "initial_data": {},
       "steps": [
         {
@@ -970,6 +2193,70 @@
           "step_no": 5,
           "role": "path",
           "kind": "transition",
+          "transition_id": "T_CHECKOUT",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/rest/basket/{bid}/checkout",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P033",
+      "source_path_id": "P033",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>T_UPDATE_ITEM>T_UPDATE_ITEM>T_DELETE_ITEM>T_VIEW_BASKET",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
           "transition_id": "T_UPDATE_ITEM",
           "actor": "victim",
           "request": {
@@ -988,50 +2275,53 @@
               200
             ]
           }
-        }
-      ],
-      "assertions": []
-    },
-    {
-      "test_case_id": "P009",
-      "source_path_id": "P009",
-      "type": "positive",
-      "readiness": "READY",
-      "negative_transition_id": null,
-      "juice_shop_challenge": null,
-      "security_rule_ids": [
-        "JSR-BASKET-OWN-01",
-        "JSR-QTY-01",
-        "JSR-ROLE-01"
-      ],
-      "path_key": "T_REGISTER>T_LOGIN>T_VIEW_BASKET>T_VIEW_BASKET>T_ADD_ITEM>T_UPDATE_ITEM",
-      "initial_data": {},
-      "steps": [
+        },
         {
-          "step_no": 1,
+          "step_no": 3,
           "role": "path",
           "kind": "transition",
-          "transition_id": "T_REGISTER",
-          "actor": "anon",
+          "transition_id": "T_UPDATE_ITEM",
+          "actor": "victim",
           "request": {
-            "method": "POST",
-            "path": "/api/Users/",
-            "path_params": {},
+            "method": "PUT",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
             "body": {
-              "email": "reg-{case_slug}-{nonce}@juice-sh.op",
-              "password": "Pwn-12345",
-              "passwordRepeat": "Pwn-12345"
+              "quantity": 3
             }
           },
           "expected": {
             "outcome": "ACCEPT",
             "http_status": [
-              201
+              200
             ]
           }
         },
         {
-          "step_no": 2,
+          "step_no": 4,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_DELETE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "DELETE",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 5,
           "role": "path",
           "kind": "transition",
           "transition_id": "T_VIEW_BASKET",
@@ -1041,6 +2331,563 @@
             "path": "/rest/basket/{bid}",
             "path_params": {
               "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P034",
+      "source_path_id": "P034",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>T_UPDATE_ITEM>T_UPDATE_ITEM>T_CHECKOUT",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "PUT",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 3,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "PUT",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 4,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_CHECKOUT",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/rest/basket/{bid}/checkout",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P035",
+      "source_path_id": "P035",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>T_UPDATE_ITEM>T_DELETE_ITEM>T_ADD_ITEM>T_DELETE_ITEM",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "PUT",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 3,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_DELETE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "DELETE",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 4,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 5,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_DELETE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "DELETE",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P036",
+      "source_path_id": "P036",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>T_UPDATE_ITEM>T_DELETE_ITEM>T_ADD_ITEM>T_CHECKOUT",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_UPDATE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "PUT",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 3,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_DELETE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "DELETE",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 4,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 5,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_CHECKOUT",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/rest/basket/{bid}/checkout",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P042",
+      "source_path_id": "P042",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>T_DELETE_ITEM>T_ADD_ITEM>T_CHECKOUT",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_DELETE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "DELETE",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 3,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 4,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_CHECKOUT",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/rest/basket/{bid}/checkout",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P044",
+      "source_path_id": "P044",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01"
+      ],
+      "path_key": "T_LOGIN>T_ADD_ITEM>T_DELETE_ITEM>T_VIEW_BASKET>T_ADD_ITEM>T_CHECKOUT",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_DELETE_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "DELETE",
+            "path": "/api/BasketItems/{item_id}",
+            "path_params": {
+              "item_id": "$var:basket_item_id"
             },
             "body": {}
           },
@@ -1102,106 +2949,15 @@
           "step_no": 5,
           "role": "path",
           "kind": "transition",
-          "transition_id": "T_UPDATE_ITEM",
-          "actor": "victim",
-          "request": {
-            "method": "PUT",
-            "path": "/api/BasketItems/{item_id}",
-            "path_params": {
-              "item_id": "$var:basket_item_id"
-            },
-            "body": {
-              "quantity": 3
-            }
-          },
-          "expected": {
-            "outcome": "ACCEPT",
-            "http_status": [
-              200
-            ]
-          }
-        }
-      ],
-      "assertions": []
-    },
-    {
-      "test_case_id": "P010",
-      "source_path_id": "P010",
-      "type": "positive",
-      "readiness": "READY",
-      "negative_transition_id": null,
-      "juice_shop_challenge": null,
-      "security_rule_ids": [
-        "JSR-BASKET-OWN-01",
-        "JSR-QTY-01"
-      ],
-      "path_key": "T_LOGIN>T_ADD_ITEM>T_UPDATE_ITEM>T_UPDATE_ITEM",
-      "initial_data": {},
-      "steps": [
-        {
-          "step_no": 1,
-          "role": "path",
-          "kind": "transition",
-          "transition_id": "T_ADD_ITEM",
+          "transition_id": "T_CHECKOUT",
           "actor": "victim",
           "request": {
             "method": "POST",
-            "path": "/api/BasketItems/",
-            "path_params": {},
-            "body": {
-              "ProductId": 1,
-              "BasketId": "$var:victim.bid",
-              "quantity": 3
-            }
-          },
-          "expected": {
-            "outcome": "ACCEPT",
-            "http_status": [
-              200
-            ]
-          },
-          "extract": {
-            "basket_item_id": "$.data.id"
-          }
-        },
-        {
-          "step_no": 2,
-          "role": "path",
-          "kind": "transition",
-          "transition_id": "T_UPDATE_ITEM",
-          "actor": "victim",
-          "request": {
-            "method": "PUT",
-            "path": "/api/BasketItems/{item_id}",
+            "path": "/rest/basket/{bid}/checkout",
             "path_params": {
-              "item_id": "$var:basket_item_id"
+              "bid": "$var:victim.bid"
             },
-            "body": {
-              "quantity": 3
-            }
-          },
-          "expected": {
-            "outcome": "ACCEPT",
-            "http_status": [
-              200
-            ]
-          }
-        },
-        {
-          "step_no": 3,
-          "role": "path",
-          "kind": "transition",
-          "transition_id": "T_UPDATE_ITEM",
-          "actor": "victim",
-          "request": {
-            "method": "PUT",
-            "path": "/api/BasketItems/{item_id}",
-            "path_params": {
-              "item_id": "$var:basket_item_id"
-            },
-            "body": {
-              "quantity": 3
-            }
+            "body": {}
           },
           "expected": {
             "outcome": "ACCEPT",
@@ -1214,17 +2970,18 @@
       "assertions": []
     },
     {
-      "test_case_id": "P011",
-      "source_path_id": "P011",
+      "test_case_id": "P046",
+      "source_path_id": "P046",
       "type": "positive",
       "readiness": "READY",
       "negative_transition_id": null,
       "juice_shop_challenge": null,
       "security_rule_ids": [
         "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
         "JSR-QTY-01"
       ],
-      "path_key": "T_LOGIN>T_VIEW_BASKET>T_ADD_ITEM>T_UPDATE_ITEM>T_UPDATE_ITEM",
+      "path_key": "T_LOGIN>T_VIEW_BASKET>T_ADD_ITEM>T_UPDATE_ITEM>T_UPDATE_ITEM>T_CHECKOUT",
       "initial_data": {},
       "steps": [
         {
@@ -1319,13 +3076,120 @@
               200
             ]
           }
+        },
+        {
+          "step_no": 5,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_CHECKOUT",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/rest/basket/{bid}/checkout",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
         }
       ],
       "assertions": []
     },
     {
-      "test_case_id": "P012",
-      "source_path_id": "P012",
+      "test_case_id": "P051",
+      "source_path_id": "P051",
+      "type": "positive",
+      "readiness": "READY",
+      "negative_transition_id": null,
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-CHECKOUT-01",
+        "JSR-QTY-01"
+      ],
+      "path_key": "T_LOGIN>T_VIEW_BASKET>T_ADD_ITEM>T_CHECKOUT",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_VIEW_BASKET",
+          "actor": "victim",
+          "request": {
+            "method": "GET",
+            "path": "/rest/basket/{bid}",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        },
+        {
+          "step_no": 2,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_ADD_ITEM",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 3
+            }
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          },
+          "extract": {
+            "basket_item_id": "$.data.id"
+          }
+        },
+        {
+          "step_no": 3,
+          "role": "path",
+          "kind": "transition",
+          "transition_id": "T_CHECKOUT",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/rest/basket/{bid}/checkout",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "outcome": "ACCEPT",
+            "http_status": [
+              200
+            ]
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "P052",
+      "source_path_id": "P052",
       "type": "positive",
       "readiness": "READY",
       "negative_transition_id": null,

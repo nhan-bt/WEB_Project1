@@ -106,7 +106,7 @@ class CaseGenerator:
         return self.roles.get(subject, self.roles["self"])
 
     # --- một bước ------------------------------------------------------------
-    def _transition_step(self, step_no: int, tid: str) -> dict[str, Any]:
+    def _transition_step(self, step_no: int, tid: str, *, role: str = "path") -> dict[str, Any]:
         tr = self.transitions[tid]
         subject = tr.get("subject", "self")
         recipe = self.recipes.get(tid, {})
@@ -114,7 +114,7 @@ class CaseGenerator:
         if any(f.get("var") == "quantity" for f in recipe.get("body", {}).values()):
             solved["quantity"] = self._solve_quantity(tr.get("guard"))
         step = {
-            "step_no": step_no, "role": "path", "kind": "transition", "transition_id": tid,
+            "step_no": step_no, "role": role, "kind": "transition", "transition_id": tid,
             "actor": self._actor(subject),
             "request": {"method": tr["api"]["method"], "path": tr["api"]["path"],
                         "path_params": self._build_params(recipe, subject=subject, solved=solved),
@@ -132,10 +132,13 @@ class CaseGenerator:
         subject = neg.get("subject", base.get("subject", "self"))
         recipe = self.recipes.get(base_id, {})
         requested_privileged = 1 if neg.get("invalid_condition") == "requested_privileged == 1" else 0
+        witness = neg.get("witness", {})
         solved: dict[str, Any] = {}
         if any(f.get("var") == "quantity" for f in recipe.get("body", {}).values()):
             # bước âm trên quantity ⇒ giá trị VI PHẠM; ngược lại quantity hợp lệ (vi phạm nằm ở subject/role)
-            if "quantity" in (neg.get("invalid_condition") or ""):
+            if "quantity" in witness:
+                solved["quantity"] = witness["quantity"]  # witness tường minh (vd -100 để đơn tổng-âm)
+            elif "quantity" in (neg.get("invalid_condition") or ""):
                 solved["quantity"] = self._solve_quantity(base.get("guard"), violate_condition=neg["invalid_condition"])
             else:
                 solved["quantity"] = self._solve_quantity(base.get("guard"))
@@ -172,6 +175,8 @@ class CaseGenerator:
                 steps.append(self._transition_step(len(steps) + 1, tid))
             elif ntid is not None:
                 steps.append(self._negative_step(len(steps) + 1, ntid))
+                for follow_tid in self.negatives[ntid].get("impact_followup", []):
+                    steps.append(self._transition_step(len(steps) + 1, follow_tid, role="impact"))
         if not steps:
             return None
         challenge = (self.negatives.get(nid, {}) or {}).get("juice_shop_challenge") if nid else None
@@ -193,9 +198,13 @@ class CaseGenerator:
             case = self.case_for_path(path)
             if case is None:
                 continue
-            sig = (case["negative_transition_id"],
-                   tuple((s["kind"], s.get("transition_id") or s.get("negative_transition_id"), s["actor"])
-                         for s in case["steps"]))
+            if case["negative_transition_id"]:
+                sig = ("neg", case["negative_transition_id"],
+                       tuple((s["kind"], s.get("transition_id") or s.get("negative_transition_id"), s["actor"])
+                             for s in case["steps"]))
+            else:
+                # ca dương là smoke/đối chứng: gộp theo TẬP transition (bỏ thứ tự/lặp) cho gọn
+                sig = ("pos", frozenset(s.get("transition_id") for s in case["steps"]))
             if sig in seen:
                 continue  # gộp các path trùng sau khi bỏ bước đăng nhập
             seen.add(sig)

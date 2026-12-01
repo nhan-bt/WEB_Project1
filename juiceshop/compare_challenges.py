@@ -33,13 +33,20 @@ def fetch_challenges(url: str, timeout: float = 10.0) -> list[dict[str, Any]]:
 
 
 def detections(validation: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """challenge -> {fault_detected, verdict, test_case_id} (bỏ qua kết quả không gắn challenge)."""
+    """challenge -> gộp mọi test case gắn challenge đó. fault_detected = CÓ ÍT NHẤT MỘT ca FAIL.
+
+    Một challenge có thể có nhiều ca (nhiều vector: ví dụ Manipulate Basket có vector POST bị chặn = ca đối chứng PASS,
+    và vector PUT/DELETE theo item id = lỗi FAIL). Challenge bị coi là phát hiện nếu bất kỳ vector nào là lỗi.
+    """
     out: dict[str, dict[str, Any]] = {}
     for r in validation.get("results", []):
         name = r.get("juice_shop_challenge")
-        if name:
-            out[name] = {"fault_detected": bool(r.get("fault_detected")), "verdict": r.get("verdict"),
-                         "test_case_id": r.get("test_case_id")}
+        if not name:
+            continue
+        entry = out.setdefault(name, {"fault_detected": False, "test_case_ids": [], "verdicts": []})
+        entry["fault_detected"] = entry["fault_detected"] or bool(r.get("fault_detected"))
+        entry["test_case_ids"].append(r.get("test_case_id"))
+        entry["verdicts"].append(r.get("verdict"))
     return out
 
 
@@ -70,7 +77,7 @@ def build_report(validation: dict[str, Any], ground_truth: dict[str, Any] | None
         d = det[name]
         label = gt_labels.get(name)
         rows.append({
-            "challenge": name, "test_case_id": d["test_case_id"], "verdict": d["verdict"],
+            "challenge": name, "test_case_ids": d["test_case_ids"], "verdicts": d["verdicts"],
             "fault_detected": d["fault_detected"],
             "ground_truth_vulnerable": (label or {}).get("vulnerable") if label is not None else None,
             "solved_flag": solved.get(name),  # None nếu không có nguồn challenges
@@ -89,10 +96,11 @@ def _fmt(x: Any) -> str:
 
 def print_report(report: dict[str, Any]) -> None:
     print(f"Challenge nhắm tới: {report['targeted_challenges']}\n")
-    hdr = f"{'challenge':24} {'verdict':12} {'fault?':7} {'gtruth':7} {'solved':7}"
+    hdr = f"{'challenge':24} {'verdicts':20} {'fault?':7} {'gtruth':7} {'solved':7}"
     print(hdr); print("-" * len(hdr))
     for r in report["rows"]:
-        print(f"{r['challenge']:24} {str(r['verdict']):12} {_fmt(r['fault_detected']):7} "
+        verdicts = ",".join(dict.fromkeys(r["verdicts"]))  # gộp trùng, giữ thứ tự
+        print(f"{r['challenge']:24} {verdicts:20} {_fmt(r['fault_detected']):7} "
               f"{_fmt(r['ground_truth_vulnerable']):7} {_fmt(r['solved_flag']):7}")
     for key, title in (("metrics_vs_ground_truth", "So với ground truth gán nhãn (mức thuộc tính)"),
                        ("metrics_vs_solved_flag", "So với cờ solved của /api/Challenges (mức chuỗi khai thác)")):

@@ -6,11 +6,15 @@
   "description": "Ground truth gán nhãn tay cho CÁC THUỘC TÍNH mà công cụ kiểm (mức property), xác minh bằng request trực tiếp trên instance local. Dùng để đo recall/precision của công cụ. Khác với cờ 'solved' của /api/Challenges (đo việc hoàn tất toàn bộ chuỗi khai thác của challenge).",
   "labels": {
     "View Basket": {"vulnerable": true, "evidence": "attacker GET /rest/basket/{victim.bid} -> 200 kèm giỏ victim"},
-    "Manipulate Basket": {"vulnerable": false, "evidence": "attacker POST /api/BasketItems với BasketId victim -> 401 Invalid BasketId (được chặn ở 20.4.0)"},
-    "Payback Time": {"vulnerable": true, "evidence": "PUT /api/BasketItems/{id} quantity=-100 -> 200, lưu quantity<0 (vi phạm số lượng dương; là bước tạo điều kiện cho đơn âm)"},
+    "Manipulate Basket": {"vulnerable": false, "evidence": "attacker POST /api/BasketItems BasketId=victim -> 401 Invalid BasketId; PUT đổi BasketId -> 400 noUpdate. Vector của challenge này bị chặn ở 20.4.0 (ca đối chứng âm, phải PASS)."},
+    "Payback Time": {"vulnerable": true, "evidence": "PUT /api/BasketItems/{id} quantity<=0 -> 200; checkout giỏ tổng-âm -> 200 orderConfirmation (chuỗi hoàn chỉnh)"},
     "Admin Registration": {"vulnerable": true, "evidence": "POST /api/Users role=admin -> 201, $.data.role=='admin'"}
   },
   "caveats": {
-    "Payback Time": "Thuộc tính công cụ kiểm (số lượng âm được chấp nhận) đúng là vi phạm, nhưng cờ 'solved' của challenge chỉ bật khi đặt được đơn làm giàu hoàn chỉnh — test hiện tại dừng ở bước PUT, chưa checkout."
+    "Payback Time": "Đã bổ sung bước impact_followup (checkout) với witness quantity=-100 sau khi làm số lượng âm, nên đặt được đơn tổng-âm và cờ 'solved' bật.",
+    "Manipulate Basket": "Challenge dùng vector thêm/ghi vào giỏ người khác — ở 20.4.0 bị chặn (401/400), nên là ca đối chứng âm (phải PASS, không phải lỗi)."
+  },
+  "independent_findings": {
+    "NT_MODIFY_FOREIGN_ITEM / NT_DELETE_FOREIGN_ITEM": "BOLA thật (attacker PUT/DELETE dòng giỏ victim theo item id -> 200), KHÔNG tương ứng challenge có tên nào trong /api/Challenges. Công cụ báo là lỗi (fault_detected) nhưng không chấm vào recall/precision theo challenge (juice_shop_challenge=null)."
   }
 }

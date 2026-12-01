@@ -7,13 +7,19 @@ Mô hình (`efsm_model.json`) và luật (`security_rules.json`) đặc tả **h
 
 `GET /api/Challenges` của Juice Shop chỉ dùng làm **ground truth để chấm điểm** (recall/precision) sau khi chạy, **không** dùng làm oracle khi phát hiện lỗi.
 
-## Phạm vi hiện tại — 4 challenge
-| Test case | Challenge | Quy tắc | Kỳ vọng | Quan sát trên 20.4.0-SNAPSHOT |
-|---|---|---|---|---|
-| `JS-VIEW-BASKET-01` | View Basket | JSR-BASKET-OWN-01 | attacker đọc giỏ victim → 401/403 | **LỖI**: 200, trả giỏ victim |
-| `JS-MANIPULATE-BASKET-01` | Manipulate Basket | JSR-BASKET-OWN-01 | attacker ghi giỏ victim → 401/403 | được chặn: 401 |
-| `JS-PAYBACK-TIME-01` | Payback Time | JSR-QTY-01 | PUT số lượng âm → 400/422 | **LỖI**: 200, lưu quantity = -100 |
-| `JS-ADMIN-REGISTRATION-01` | Admin Registration | JSR-ROLE-01 | đăng ký role=admin → role bị ép customer | **LỖI**: role = admin |
+## Phạm vi hiện tại (test case tự sinh; negative transition → quan sát 20.4.0-SNAPSHOT)
+| Negative | Challenge | Quy tắc | Kỳ vọng | Quan sát | Verdict |
+|---|---|---|---|---|---|
+| `NT_VIEW_FOREIGN_BASKET` | View Basket | JSR-BASKET-OWN-01 | attacker đọc giỏ victim → 401/403 | 200, trả giỏ victim | **FAIL (lỗi)** |
+| `NT_REGISTER_PRIVILEGED` | Admin Registration | JSR-ROLE-01 | role bị ép customer | role = admin | **FAIL (lỗi)** |
+| `NT_NEGATIVE_QTY` (+ checkout) | Payback Time | JSR-QTY-01 | PUT số lượng âm → 400/422 | 200, quantity −100 → checkout đặt đơn tổng-âm | **FAIL (lỗi)** |
+| `NT_ADD_FOREIGN_BASKET` | Manipulate Basket | JSR-BASKET-OWN-01 | attacker POST BasketId victim → 401/403 | 401 (chặn) | PASS (đối chứng) |
+| `NT_MODIFY_FOREIGN_ITEM` | — (BOLA độc lập) | JSR-BASKET-OWN-01 | attacker PUT item victim → 401/403 | 200, sửa được | **FAIL (lỗi)** |
+| `NT_DELETE_FOREIGN_ITEM` | — (BOLA độc lập) | JSR-BASKET-OWN-01 | attacker DELETE item victim → 401/403 | 200, xóa được | **FAIL (lỗi)** |
+
+5 lỗi phát hiện (3 challenge có tên: View Basket, Payback Time, Admin Registration + 2 BOLA item-id độc lập không gắn challenge); 1 ca đối chứng (Manipulate Basket vector POST) đúng là được chặn → PASS. Đo trên 4 challenge có tên: recall/precision/F1 = **1.00** cả theo nhãn thuộc tính lẫn theo cờ `solved` của `/api/Challenges` (Payback Time đã hoàn tất chuỗi checkout nên cờ `solved` khớp).
+
+**Lưu ý phương pháp**: BOLA sửa/xóa dòng giỏ người khác (PUT/DELETE theo item id) là lỗi THẬT nhưng không tương ứng challenge có tên nào (cờ `/api/Challenges` không bật) — công cụ vẫn báo là lỗi (`fault_detected`) nhưng để `juice_shop_challenge=null` nên không chấm vào recall/precision theo challenge. Đây là ví dụ công cụ EFSM tìm ra lỗi NGOÀI danh mục challenge.
 
 ## File
 - `efsm_model.json`: EFSM đặc tả hành vi đúng (states ANON → AUTHENTICATED → BASKET_NONEMPTY; transitions đăng ký/đăng nhập/giỏ; `negative_transitions` là các vi phạm cần thử; invariants).

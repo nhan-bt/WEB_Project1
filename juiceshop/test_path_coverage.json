@@ -3,13 +3,13 @@
   "schema_version": "1.0",
   "model": {
     "name": "juiceshop_basket_access_control",
-    "sha256": "fe13386b5aaa7d9cfe158fba7028db2dac47a6ea16e540abcb2cfbcd489bca44"
+    "sha256": "dd7a57cc0def46716f9006fd677cf6386d8016937dbb62e7f528141402cb4423"
   },
   "states": {
-    "total": 3,
-    "reachable": 3,
+    "total": 4,
+    "reachable": 4,
     "unreachable": [],
-    "covered_structural": 3,
+    "covered_structural": 4,
     "covered_feasible": 0,
     "structural_ratio": 1.0,
     "feasible_ratio": 0.0,
@@ -17,13 +17,14 @@
     "uncovered_feasible": [
       "ANON",
       "AUTHENTICATED",
-      "BASKET_NONEMPTY"
+      "BASKET_NONEMPTY",
+      "ORDER_PLACED"
     ]
   },
   "positive_transitions": {
-    "total": 5,
-    "reachable": 5,
-    "covered_structural": 5,
+    "total": 7,
+    "reachable": 7,
+    "covered_structural": 7,
     "covered_feasible": 0,
     "structural_ratio": 1.0,
     "feasible_ratio": 0.0,
@@ -33,19 +34,21 @@
       "T_LOGIN",
       "T_ADD_ITEM",
       "T_UPDATE_ITEM",
-      "T_VIEW_BASKET"
+      "T_DELETE_ITEM",
+      "T_VIEW_BASKET",
+      "T_CHECKOUT"
     ]
   },
   "transition_pairs": {
-    "possible": 8,
-    "covered_structural": 8,
+    "possible": 14,
+    "covered_structural": 14,
     "covered_feasible": 0,
     "structural_ratio": 1.0,
     "uncovered_structural": []
   },
   "negative_transitions": {
-    "total": 4,
-    "with_generated_path": 4,
+    "total": 6,
+    "with_generated_path": 6,
     "with_feasible_path": 0,
     "structural_ratio": 1.0,
     "feasible_ratio": 0.0,
@@ -53,6 +56,8 @@
     "not_feasible": [
       "NT_REGISTER_PRIVILEGED",
       "NT_ADD_FOREIGN_BASKET",
+      "NT_MODIFY_FOREIGN_ITEM",
+      "NT_DELETE_FOREIGN_ITEM",
       "NT_NEGATIVE_QTY",
       "NT_VIEW_FOREIGN_BASKET"
     ],
@@ -68,7 +73,9 @@
     ],
     "linked_count": 0,
     "not_linked": [],
-    "unknown_rule_ids_in_paths": [],
+    "unknown_rule_ids_in_paths": [
+      "JSR-CHECKOUT-01"
+    ],
     "excluded_not_applicable": [],
     "with_feasibility_witness": [],
     "with_generated_test_data": {
@@ -84,17 +91,17 @@
     "level": "PATH_COVERAGE_ONLY"
   },
   "paths": {
-    "total": 16,
+    "total": 60,
     "by_type": {
-      "positive": 12,
-      "negative": 4
+      "positive": 54,
+      "negative": 6
     },
     "by_feasibility": {
       "positive": {
-        "UNKNOWN": 12
+        "UNKNOWN": 54
       },
       "negative": {
-        "UNKNOWN": 4
+        "UNKNOWN": 6
       }
     }
   },

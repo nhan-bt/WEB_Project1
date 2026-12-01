@@ -25,8 +25,15 @@
       "path_params": {"item_id": {"ref": "$var:basket_item_id"}},
       "body": {"quantity": {"var": "quantity"}}
     },
+    "T_DELETE_ITEM": {
+      "path_params": {"item_id": {"ref": "$var:basket_item_id"}}
+    },
     "T_VIEW_BASKET": {
       "path_params": {"bid": {"var": "target_basket_id"}}
+    },
+    "T_CHECKOUT": {
+      "path_params": {"bid": {"var": "target_basket_id"}},
+      "body": {}
     }
   }
 }
