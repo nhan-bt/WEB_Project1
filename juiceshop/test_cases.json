@@ -322,6 +322,86 @@
       "source_path_id": "N006",
       "type": "negative",
       "readiness": "READY",
+      "negative_transition_id": "NT_CHECKOUT_EMPTY",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-CHECKOUT-01"
+      ],
+      "path_key": "T_LOGIN>!NT_CHECKOUT_EMPTY",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "negative",
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_CHECKOUT_EMPTY",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/rest/basket/{bid}/checkout",
+            "path_params": {
+              "bid": "$var:victim.bid"
+            },
+            "body": {}
+          },
+          "expected": {
+            "http_status": [
+              400,
+              422
+            ],
+            "outcome": "REJECT",
+            "note": "INVALID_STATE_TRANSITION: cart_items_count == 0"
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "N007",
+      "source_path_id": "N007",
+      "type": "negative",
+      "readiness": "READY",
+      "negative_transition_id": "NT_ADD_OVER_LIMIT",
+      "juice_shop_challenge": null,
+      "security_rule_ids": [
+        "JSR-QTY-02"
+      ],
+      "path_key": "T_LOGIN>!NT_ADD_OVER_LIMIT",
+      "initial_data": {},
+      "steps": [
+        {
+          "step_no": 1,
+          "role": "negative",
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_ADD_OVER_LIMIT",
+          "actor": "victim",
+          "request": {
+            "method": "POST",
+            "path": "/api/BasketItems/",
+            "path_params": {},
+            "body": {
+              "ProductId": 1,
+              "BasketId": "$var:victim.bid",
+              "quantity": 6
+            }
+          },
+          "expected": {
+            "http_status": [
+              400,
+              422
+            ],
+            "outcome": "REJECT",
+            "note": "DOMAIN_CONSTRAINT: quantity > limit_per_user"
+          }
+        }
+      ],
+      "assertions": []
+    },
+    {
+      "test_case_id": "N008",
+      "source_path_id": "N008",
+      "type": "negative",
+      "readiness": "READY",
       "negative_transition_id": "NT_VIEW_FOREIGN_BASKET",
       "juice_shop_challenge": "View Basket",
       "security_rule_ids": [

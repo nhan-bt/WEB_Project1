@@ -40,7 +40,7 @@
     {
       "challenge": "View Basket",
       "test_case_ids": [
-        "N006"
+        "N008"
       ],
       "verdicts": [
         "FAIL"

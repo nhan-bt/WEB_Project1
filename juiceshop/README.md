@@ -16,8 +16,10 @@ Mô hình (`efsm_model.json`) và luật (`security_rules.json`) đặc tả **h
 | `NT_ADD_FOREIGN_BASKET` | Manipulate Basket | JSR-BASKET-OWN-01 | attacker POST BasketId victim → 401/403 | 401 (chặn) | PASS (đối chứng) |
 | `NT_MODIFY_FOREIGN_ITEM` | — (BOLA độc lập) | JSR-BASKET-OWN-01 | attacker PUT item victim → 401/403 | 200, sửa được | **FAIL (lỗi)** |
 | `NT_DELETE_FOREIGN_ITEM` | — (BOLA độc lập) | JSR-BASKET-OWN-01 | attacker DELETE item victim → 401/403 | 200, xóa được | **FAIL (lỗi)** |
+| `NT_CHECKOUT_EMPTY` | — (logic, [3]) | JSR-CHECKOUT-01 | checkout giỏ rỗng → 400/422 | 200, đặt được đơn rỗng | **FAIL (lỗi)** |
+| `NT_ADD_OVER_LIMIT` | — (đối chứng, [5]) | JSR-QTY-02 | thêm quá limit_per_user → 400/422 | 400 (chặn) | PASS (đối chứng) |
 
-5 lỗi phát hiện (3 challenge có tên: View Basket, Payback Time, Admin Registration + 2 BOLA item-id độc lập không gắn challenge); 1 ca đối chứng (Manipulate Basket vector POST) đúng là được chặn → PASS. Đo trên 4 challenge có tên: recall/precision/F1 = **1.00** cả theo nhãn thuộc tính lẫn theo cờ `solved` của `/api/Challenges` (Payback Time đã hoàn tất chuỗi checkout nên cờ `solved` khớp).
+6 lỗi phát hiện (3 challenge có tên: View Basket, Payback Time, Admin Registration + 2 BOLA item-id + 1 checkout rỗng, đều không gắn challenge); 2 ca đối chứng (Manipulate Basket POST, thêm quá limit) đúng là được chặn → PASS. Đo trên 4 challenge có tên: recall/precision/F1 = **1.00** cả theo nhãn thuộc tính lẫn theo cờ `solved` của `/api/Challenges` (Payback Time đã hoàn tất chuỗi checkout nên cờ `solved` khớp).
 
 **Lưu ý phương pháp**: BOLA sửa/xóa dòng giỏ người khác (PUT/DELETE theo item id) là lỗi THẬT nhưng không tương ứng challenge có tên nào (cờ `/api/Challenges` không bật) — công cụ vẫn báo là lỗi (`fault_detected`) nhưng để `juice_shop_challenge=null` nên không chấm vào recall/precision theo challenge. Đây là ví dụ công cụ EFSM tìm ra lỗi NGOÀI danh mục challenge.
 

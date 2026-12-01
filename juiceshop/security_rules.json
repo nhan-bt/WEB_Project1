@@ -150,6 +150,35 @@
       "juice_shop_challenges": [
         "Admin Registration"
       ]
+    },
+    {
+      "rule_id": "JSR-CHECKOUT-01",
+      "name": "No Empty / Invalid-State Checkout",
+      "category": "STATE",
+      "description": "Chỉ được đặt đơn (checkout) khi giỏ của actor có ít nhất một dòng; checkout giỏ rỗng phải bị từ chối.",
+      "subject": "CLIENT",
+      "resource": "ORDER",
+      "event": [
+        "CHECKOUT"
+      ],
+      "guard": [
+        {
+          "field": "cart_items_count",
+          "operator": ">",
+          "value": 0
+        }
+      ],
+      "violation_expected": {
+        "accept": false,
+        "http_status": [
+          400,
+          422
+        ],
+        "state_change": false
+      },
+      "severity": "LOW",
+      "status": "EXPECTED",
+      "juice_shop_challenges": []
     }
   ]
 }

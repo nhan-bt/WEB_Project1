@@ -40,6 +40,7 @@ PROFILE = ROOT / "targets" / "juiceshop.json"
 CHALLENGE_BY_NT = {
     "NT_VIEW_FOREIGN_BASKET": "View Basket", "NT_ADD_FOREIGN_BASKET": "Manipulate Basket",
     "NT_MODIFY_FOREIGN_ITEM": None, "NT_DELETE_FOREIGN_ITEM": None,  # BOLA thật, không gắn challenge có tên
+    "NT_CHECKOUT_EMPTY": None, "NT_ADD_OVER_LIMIT": None,  # [3] finding logic ; [5] ca đối chứng
     "NT_NEGATIVE_QTY": "Payback Time", "NT_REGISTER_PRIVILEGED": "Admin Registration",
 }
 
@@ -85,6 +86,8 @@ class JuiceShopMock:
         if (method, path) == ("POST", "/api/BasketItems/"):
             if body.get("BasketId") != u["bid"]:
                 return httpx.Response(401, json={"error": "Invalid BasketId"})  # ghi giỏ người khác bị CHẶN
+            if body.get("quantity", 1) > 5:
+                return httpx.Response(400, json={"error": "You can order only up to 5 items of this product."})  # limit THỰC THI trên POST
             self._item += 1
             self.baskets[body["BasketId"]].append({"id": body["ProductId"], "BasketItem": {"id": self._item, "quantity": body.get("quantity", 1)}})
             return httpx.Response(200, json={"status": "success", "data": {"id": self._item, **body}})
@@ -198,11 +201,14 @@ def test_full_pipeline_detects_faults(generated):
     out = doc.document(doc.validate_all(), {})
     named_faults = {f["challenge"] for f in out["summary"]["faults"] if f["challenge"]}
     assert named_faults == {"View Basket", "Payback Time", "Admin Registration"}
-    assert out["summary"]["faults_detected"] == 5  # 3 challenge + 2 BOLA item-id độc lập
+    assert out["summary"]["faults_detected"] == 6  # 3 challenge + 2 BOLA item-id + 1 checkout rỗng
     verdict = {r["negative_transition_id"]: r["verdict"] for r in out["results"] if r.get("negative_transition_id")}
     # [4] BOLA item-id là LỖI thật (dù không gắn challenge có tên); vector POST BasketId lạ là đối chứng được chặn ⇒ PASS
     assert verdict["NT_MODIFY_FOREIGN_ITEM"] == "FAIL" and verdict["NT_DELETE_FOREIGN_ITEM"] == "FAIL"
-    assert verdict["NT_ADD_FOREIGN_BASKET"] == "PASS"
+    # [3] checkout giỏ rỗng được chấp nhận ⇒ FAIL (finding logic)
+    assert verdict["NT_CHECKOUT_EMPTY"] == "FAIL"
+    # [5] ca đối chứng: vector POST foreign + thêm quá limit đều ĐƯỢC CHẶN đúng ⇒ PASS (không báo bừa)
+    assert verdict["NT_ADD_FOREIGN_BASKET"] == "PASS" and verdict["NT_ADD_OVER_LIMIT"] == "PASS"
     # [1] Payback: witness quantity=-100 + followup checkout được chấp nhận (chuỗi hoàn tất), case vẫn FAIL do bước số-âm
     assert verdict["NT_NEGATIVE_QTY"] == "FAIL"
     pay = next(r for r in results["results"] if r["negative_transition_id"] == "NT_NEGATIVE_QTY")

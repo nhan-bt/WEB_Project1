@@ -3,7 +3,7 @@
   "schema_version": "1.0",
   "model": {
     "name": "juiceshop_basket_access_control",
-    "sha256": "dd7a57cc0def46716f9006fd677cf6386d8016937dbb62e7f528141402cb4423"
+    "sha256": "4fe8d007225f8dc41637c5089704ce76d23c566f0ede46e4503af55318457b03"
   },
   "states": {
     "total": 4,
@@ -47,8 +47,8 @@
     "uncovered_structural": []
   },
   "negative_transitions": {
-    "total": 6,
-    "with_generated_path": 6,
+    "total": 8,
+    "with_generated_path": 8,
     "with_feasible_path": 0,
     "structural_ratio": 1.0,
     "feasible_ratio": 0.0,
@@ -59,6 +59,8 @@
       "NT_MODIFY_FOREIGN_ITEM",
       "NT_DELETE_FOREIGN_ITEM",
       "NT_NEGATIVE_QTY",
+      "NT_CHECKOUT_EMPTY",
+      "NT_ADD_OVER_LIMIT",
       "NT_VIEW_FOREIGN_BASKET"
     ],
     "not_api_reachable": []
@@ -68,14 +70,14 @@
     "implemented_total": 0,
     "linked_to_paths": [
       "JSR-BASKET-OWN-01",
+      "JSR-CHECKOUT-01",
       "JSR-QTY-01",
+      "JSR-QTY-02",
       "JSR-ROLE-01"
     ],
     "linked_count": 0,
     "not_linked": [],
-    "unknown_rule_ids_in_paths": [
-      "JSR-CHECKOUT-01"
-    ],
+    "unknown_rule_ids_in_paths": [],
     "excluded_not_applicable": [],
     "with_feasibility_witness": [],
     "with_generated_test_data": {
@@ -91,17 +93,17 @@
     "level": "PATH_COVERAGE_ONLY"
   },
   "paths": {
-    "total": 60,
+    "total": 62,
     "by_type": {
       "positive": 54,
-      "negative": 6
+      "negative": 8
     },
     "by_feasibility": {
       "positive": {
         "UNKNOWN": 54
       },
       "negative": {
-        "UNKNOWN": 6
+        "UNKNOWN": 8
       }
     }
   },

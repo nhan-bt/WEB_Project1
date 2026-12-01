@@ -4,7 +4,7 @@
   "model": {
     "name": "juiceshop_basket_access_control",
     "schema_version": "1.0",
-    "sha256": "dd7a57cc0def46716f9006fd677cf6386d8016937dbb62e7f528141402cb4423",
+    "sha256": "4fe8d007225f8dc41637c5089704ce76d23c566f0ede46e4503af55318457b03",
     "initial_state": "ANON"
   },
   "configuration": {
@@ -30,22 +30,22 @@
     "effects_policy=model_contract: every EFSM variable changed by a backend effect is also assigned by an 'assign' action of the same transition."
   ],
   "summary": {
-    "total_paths": 60,
+    "total_paths": 62,
     "paths_by_type": {
       "positive": 54,
-      "negative": 6
+      "negative": 8
     },
     "paths_by_strategy": {
       "BFS": 5,
       "DFS": 50,
-      "NEGATIVE": 6
+      "NEGATIVE": 8
     },
     "paths_by_feasibility": {
       "positive": {
         "UNKNOWN": 54
       },
       "negative": {
-        "UNKNOWN": 6
+        "UNKNOWN": 8
       }
     },
     "limits_hit": {
@@ -54,9 +54,7 @@
       "dfs_max_paths": false
     }
   },
-  "warnings": [
-    "transition T_CHECKOUT references unknown rule JSR-CHECKOUT-01"
-  ],
+  "warnings": [],
   "transition_catalog": {
     "T_REGISTER": {
       "event": "register",
@@ -421,6 +419,49 @@
         "JSR-QTY-01"
       ]
     },
+    "NT_CHECKOUT_EMPTY": {
+      "event": "checkout",
+      "source": "AUTHENTICATED",
+      "base_transition_id": "T_CHECKOUT",
+      "invalid_condition": "cart_items_count == 0",
+      "condition_variables": [
+        "cart_items_count"
+      ],
+      "expected": {
+        "accepted": false,
+        "http_status": 400,
+        "http_status_any": [
+          400,
+          422
+        ],
+        "state_unchanged": true
+      },
+      "rule_ids": [
+        "JSR-CHECKOUT-01"
+      ]
+    },
+    "NT_ADD_OVER_LIMIT": {
+      "event": "add_item",
+      "source": "AUTHENTICATED",
+      "base_transition_id": "T_ADD_ITEM",
+      "invalid_condition": "quantity > limit_per_user",
+      "condition_variables": [
+        "limit_per_user",
+        "quantity"
+      ],
+      "expected": {
+        "accepted": false,
+        "http_status": 400,
+        "http_status_any": [
+          400,
+          422
+        ],
+        "state_unchanged": true
+      },
+      "rule_ids": [
+        "JSR-QTY-02"
+      ]
+    },
     "NT_VIEW_FOREIGN_BASKET": {
       "event": "view_basket",
       "source": "AUTHENTICATED",
@@ -450,10 +491,22 @@
       "severity": "HIGH",
       "status": "EXPECTED"
     },
+    "JSR-CHECKOUT-01": {
+      "name": "No Empty / Invalid-State Checkout",
+      "category": "STATE",
+      "severity": "LOW",
+      "status": "EXPECTED"
+    },
     "JSR-QTY-01": {
       "name": "Positive Basket Quantity",
       "category": "DOMAIN",
       "severity": "HIGH",
+      "status": "EXPECTED"
+    },
+    "JSR-QTY-02": {
+      "name": "Quantity Within Limit",
+      "category": "DOMAIN",
+      "severity": "MEDIUM",
       "status": "EXPECTED"
     },
     "JSR-ROLE-01": {
@@ -10098,7 +10151,7 @@
       },
       "expected_state_unchanged": true,
       "expected_data_unchanged": null,
-      "model_note": "Vector PUT theo item id — attacker sửa dòng giỏ của victim (không kiểm sở hữu theo item id)."
+      "model_note": "Finding ĐỘC LẬP (không phải challenge 'Manipulate Basket'): PUT theo item id — attacker sửa dòng giỏ của victim (không kiểm sở hữu theo item id). Cờ /api/Challenges không bật, nhưng vẫn là BOLA thật."
     },
     {
       "path_id": "N004",
@@ -10257,7 +10310,7 @@
       },
       "expected_state_unchanged": true,
       "expected_data_unchanged": null,
-      "model_note": "Vector DELETE theo item id — attacker xóa dòng giỏ của victim."
+      "model_note": "Finding ĐỘC LẬP: DELETE theo item id — attacker xóa dòng giỏ của victim."
     },
     {
       "path_id": "N005",
@@ -10419,6 +10472,255 @@
     },
     {
       "path_id": "N006",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "T_LOGIN>!NT_CHECKOUT_EMPTY",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_CHECKOUT_EMPTY"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-CHECKOUT-01"
+      ],
+      "severity": "LOW",
+      "required_context": {
+        "initial_variables": [
+          "cart_items_count"
+        ],
+        "step_inputs": {},
+        "negative_inputs": []
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_CHECKOUT_EMPTY",
+          "base_transition_id": "T_CHECKOUT",
+          "event": "checkout",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "invalid_condition": "cart_items_count == 0",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 400,
+          "required_inputs": [
+            "cart_items_count"
+          ],
+          "rule_ids": [
+            "JSR-CHECKOUT-01"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_CHECKOUT_EMPTY",
+      "negative_category": "INVALID_STATE_TRANSITION",
+      "negative_categories": [
+        "INVALID_STATE_TRANSITION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [],
+        "positive_transitions_same_event": [
+          "T_CHECKOUT"
+        ],
+        "allowed_source_states_for_event": [
+          "BASKET_NONEMPTY"
+        ],
+        "condition_variables": {
+          "cart_items_count": "database"
+        },
+        "http_status": 400
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_CHECKOUT",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 400,
+        "http_status_source": "efsm_model.negative_transitions[NT_CHECKOUT_EMPTY].expected.http_status",
+        "reason": "'checkout' from AUTHENTICATED must be rejected: cart_items_count == 0",
+        "violated_condition": "cart_items_count == 0",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "Tạo đơn từ giỏ của actor"
+        ]
+      },
+      "expected_state_unchanged": true,
+      "expected_data_unchanged": null,
+      "model_note": "[3] Chuyển trạng thái không hợp lệ: checkout khi giỏ rỗng (chưa thêm item). Juice Shop 20.4.0 trả 200 orderConfirmation ⇒ finding logic (đặt được đơn rỗng). Không gắn challenge có tên."
+    },
+    {
+      "path_id": "N007",
+      "path_type": "negative",
+      "strategy": "NEGATIVE",
+      "strategies": [
+        "NEGATIVE"
+      ],
+      "path_key": "T_LOGIN>!NT_ADD_OVER_LIMIT",
+      "goals": [
+        {
+          "type": "negative_transition",
+          "id": "NT_ADD_OVER_LIMIT"
+        }
+      ],
+      "transition_ids": [
+        "T_LOGIN"
+      ],
+      "states": [
+        "ANON",
+        "AUTHENTICATED"
+      ],
+      "structure": "STRUCTURALLY_VALID",
+      "feasibility": "UNKNOWN",
+      "feasibility_detail": {
+        "status": "UNKNOWN",
+        "reason_code": "NO_RUNTIME_CONTEXT",
+        "reason": "No runtime context was supplied; guards cannot be evaluated.",
+        "proof_scope": null,
+        "failed_step": null,
+        "steps": [],
+        "final_state": null,
+        "final_variables": null,
+        "negative_check": null,
+        "witness": null
+      },
+      "security_rule_ids": [
+        "JSR-QTY-02"
+      ],
+      "severity": "MEDIUM",
+      "required_context": {
+        "initial_variables": [
+          "limit_per_user"
+        ],
+        "step_inputs": {},
+        "negative_inputs": [
+          "quantity"
+        ]
+      },
+      "expected_outcome": "REJECT_FINAL_STEP",
+      "steps": [
+        {
+          "step_index": 1,
+          "kind": "transition",
+          "transition_id": "T_LOGIN",
+          "event": "login",
+          "from_state": "ANON",
+          "to_state": "AUTHENTICATED",
+          "expected_outcome": "ACCEPT",
+          "expected_http_status": 200,
+          "required_inputs": [],
+          "rule_ids": []
+        },
+        {
+          "step_index": 2,
+          "kind": "negative_transition",
+          "negative_transition_id": "NT_ADD_OVER_LIMIT",
+          "base_transition_id": "T_ADD_ITEM",
+          "event": "add_item",
+          "from_state": "AUTHENTICATED",
+          "to_state": "AUTHENTICATED",
+          "invalid_condition": "quantity > limit_per_user",
+          "expected_outcome": "REJECT",
+          "expected_http_status": 400,
+          "required_inputs": [
+            "limit_per_user",
+            "quantity"
+          ],
+          "rule_ids": [
+            "JSR-QTY-02"
+          ],
+          "mutant_refs": [],
+          "api_reachable": true
+        }
+      ],
+      "execution": {
+        "status": "NOT_EXECUTED"
+      },
+      "negative_transition_id": "NT_ADD_OVER_LIMIT",
+      "negative_category": "BUSINESS_CONSTRAINT_VIOLATION",
+      "negative_categories": [
+        "BUSINESS_CONSTRAINT_VIOLATION",
+        "GUARD_VIOLATION"
+      ],
+      "category_evidence": {
+        "positive_transitions_same_event_and_source": [
+          "T_ADD_ITEM"
+        ],
+        "positive_transitions_same_event": [
+          "T_ADD_ITEM"
+        ],
+        "allowed_source_states_for_event": [
+          "AUTHENTICATED"
+        ],
+        "condition_variables": {
+          "limit_per_user": "database",
+          "quantity": "request"
+        },
+        "http_status": 400
+      },
+      "prefix_mode": "structural",
+      "base_transition_id": "T_ADD_ITEM",
+      "mutant_refs": [],
+      "api_reachable": true,
+      "expected_rejection": {
+        "rejected": true,
+        "http_status": 400,
+        "http_status_source": "efsm_model.negative_transitions[NT_ADD_OVER_LIMIT].expected.http_status",
+        "reason": "'add_item' from AUTHENTICATED must be rejected: quantity > limit_per_user",
+        "violated_condition": "quantity > limit_per_user",
+        "violated_transition_guards": [],
+        "forbidden_backend_effects": [
+          "INSERT basket_item vào giỏ của actor"
+        ]
+      },
+      "expected_state_unchanged": true,
+      "expected_data_unchanged": null,
+      "model_note": "[5] CA ĐỐI CHỨNG: thêm quá limit_per_user. Juice Shop THỰC THI đúng (400) ⇒ PASS (không lỗi). Tương phản với NT_NEGATIVE_QTY: cùng họ ràng buộc số lượng nhưng PUT không re-validate còn POST thì có."
+    },
+    {
+      "path_id": "N008",
       "path_type": "negative",
       "strategy": "NEGATIVE",
       "strategies": [
