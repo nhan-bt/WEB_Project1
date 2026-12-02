@@ -140,7 +140,7 @@ Confusion trên mẫu số kết luận được (3): TP=3, TN=0, FP=0, FN=0 ⇒
 - Thực nghiệm live lặp 3 lần cho kết quả **giống hệt**: 8 FAIL, 29 PASS, 0 INCONCLUSIVE, verdict theo từng negative không đổi ⇒ tái lập được, không có bất định quan sát.
 - Quy trình tái lập (từ gốc repo):
   ```
-  docker run -d --name juice-shop -p 127.0.0.1:3000:3000 bkimminich/juice-shop
+  docker run -d --name juice-shop -p 127.0.0.1:3000:3000 bkimminich/juice-shop@sha256:877fc77b12d72b42e486eb09b6b1711cc56514306d92006b284e7e7cf076a809
   python guard_evaluator.py juiceshop/efsm_model.json
   python test_path_generator.py --model juiceshop/efsm_model.json --strategy both --max-depth 6 --max-paths 200 --include-negative --output juiceshop/test_paths.json --coverage-output juiceshop/test_path_coverage.json
   python juiceshop/generate_cases.py

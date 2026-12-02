@@ -41,7 +41,7 @@ Quy trình **tự động hóa EFSM** (xem `tests/test_juiceshop_pipeline.py` ch
 ## Chạy
 ```bash
 # 1. Juice Shop local (chỉ chạy với instance của mình, không chạy instance public của người khác)
-docker run -d --name juice-shop -p 127.0.0.1:3000:3000 bkimminich/juice-shop
+docker run -d --name juice-shop -p 127.0.0.1:3000:3000 bkimminich/juice-shop@sha256:877fc77b12d72b42e486eb09b6b1711cc56514306d92006b284e7e7cf076a809
 
 # 2. Kiểm chứng Guard Evaluator trên model (nạp strict + đánh giá guard)
 python guard_evaluator.py juiceshop/efsm_model.json

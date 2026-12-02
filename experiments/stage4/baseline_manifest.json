@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "created_utc": "2026-12-02T15:13:12Z",
+  "git": {
+    "branch": "experiment/efsm-fault-injection",
+    "stage3_completion_commit": "3161b6b92155ebbbb18fad2d4c52010482182914",
+    "stage3_completion_commit_message": "Complete Stage 3: evidence-based verdicts, state/lifecycle faults, honest ground truth",
+    "pre_stage3_reference_commit": "b8dce9c1e1f352a7d129ad73fafa576e62d91e86",
+    "pre_stage3_reference_note": "b8dce9c là commit báo cáo mở rộng (phần 1,3,4,5), KHÔNG phải commit hoàn thành giai đoạn 3; commit hoàn thành là 3161b6b.",
+    "stage4_baseline_commit": "PENDING_POST_COMMIT",
+    "stage4_baseline_commit_note": "Để tránh tự tham chiếu, SHA commit baseline giai đoạn 4 không ghi trong file nằm trong chính commit đó; tra qua git tag 'stage4-experimental-baseline-v1'.",
+    "git_tag": "stage4-experimental-baseline-v1",
+    "working_tree_at_survey": "có thay đổi chưa commit KHÔNG thuộc phạm vi (experiments/FI-*, after_fix*, test_online_shop.db, test_validation_results.json gốc, tests/test_api_test_executor.py) — giữ nguyên, không stage."
+  },
+  "docker": {
+    "repository": "bkimminich/juice-shop",
+    "tag": "latest",
+    "image_id": "sha256:877fc77b12d72b42e486eb09b6b1711cc56514306d92006b284e7e7cf076a809",
+    "repo_digest": "bkimminich/juice-shop@sha256:877fc77b12d72b42e486eb09b6b1711cc56514306d92006b284e7e7cf076a809",
+    "repo_digest_verified": true,
+    "repo_digest_verification": "docker pull bkimminich/juice-shop@sha256:877fc77b... resolve trên docker.io ('Image is up to date') ⇒ là manifest digest hợp lệ để tái lập.",
+    "note": "Trên host này DIGEST (manifest) và IMAGE ID (config) được docker báo cùng giá trị 877fc77b...; pull-by-digest xác nhận đây là repository digest dùng được.",
+    "juice_shop_version": "20.4.0-SNAPSHOT",
+    "port": "127.0.0.1:3000->3000",
+    "reset_mechanism": "docker restart juice-shop (reset scope=suite trong targets/juiceshop.json)"
+  },
+  "reproduction_pull": "docker pull bkimminich/juice-shop@sha256:877fc77b12d72b42e486eb09b6b1711cc56514306d92006b284e7e7cf076a809",
+  "artifact_checksums_sha256": {
+    "efsm_model.json": "5c80d540afab9353b4df60f6ebb202c21475c0ba1f5a44ba881ffc60edf4133b",
+    "security_rules.json": "953edc70ed950aeb49c50b86f7f07ca35af870d2fea957b09dc86bf5359a6c1e",
+    "data_mapping.json": "36b8c31728372f275cb6c49cf41fe2d8b3b1f4c294c99282920c208801b6da0f",
+    "test_paths.json": "64122d231f75eab2e83861b550b9865b1ae134857c6e4518d22ca29d65a88faf",
+    "test_path_coverage.json": "51962c9e6af90bd3bd02cb86448da1d417f459504db3f8c2e250af97935709d4",
+    "test_cases.json": "6a3fd710b51c9c364b140abf97c0f581d3e738526b812a3d76743020a9b6736b",
+    "test_execution_results.json": "6936262c15f9a23322c5586fa84656587407c42b41406baa06eef868e56bfb4c",
+    "test_validation_results.json": "726c2db9e0c3cef8bcbcd9babbb0fbe5a009127669c8f42207bb2483dbb92de7",
+    "ground_truth.json": "35f3ca7ce36d8acbddb6237a56b30acece8d7452c1f3032c990ea1e7809fed41",
+    "challenge_comparison.json": "8c89247299a276a2dd03c31987d64ec1114339eb1f0ca4633760609b744e6dc5",
+    "generate_cases.py": "4312d9ddc550c1e13a2c00a604d6cc25b8aec7fa77491f4b67dd243354fbedec",
+    "compare_challenges.py": "209001e0245a92912c90732eb2a5a5f5fcc57383f55e070a6a57467cde76c5b6"
+  },
+  "verification_status": "VERIFIED (git commit, docker repo digest); stage4 baseline commit = PENDING (xem tag)"
+}

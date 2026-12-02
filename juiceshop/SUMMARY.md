@@ -92,7 +92,7 @@ Sau khi hoàn thiện Payback Time (checkout đơn tổng-âm), cờ `solved` kh
 ## 6. Tái lập
 Xem `juiceshop/README.md` cho lệnh đầy đủ. Tóm tắt:
 ```bash
-docker run -d --name juice-shop -p 127.0.0.1:3000:3000 bkimminich/juice-shop
+docker run -d --name juice-shop -p 127.0.0.1:3000:3000 bkimminich/juice-shop@sha256:877fc77b12d72b42e486eb09b6b1711cc56514306d92006b284e7e7cf076a809
 python api_test_executor.py --mode external --target-profile targets/juiceshop.json --allow-dirty-target \
     --test-cases juiceshop/test_cases.json --model juiceshop/efsm_model.json --output juiceshop/test_execution_results.json
 python assertion_validator.py --test-cases juiceshop/test_cases.json \

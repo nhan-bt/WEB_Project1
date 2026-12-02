@@ -1,0 +1,526 @@
+{
+  "schema_version": "1.0",
+  "generated_from": "juiceshop/test_validation_results.json",
+  "finding_type_definitions": {
+    "SECURITY_PROPERTY_VIOLATION": "Thuộc tính bảo mật nghiệp vụ bị vi phạm, có bằng chứng quan sát.",
+    "BUSINESS_LOGIC_VIOLATION": "Sai lệch tính đúng đắn nghiệp vụ/chuyển trạng thái chưa chứng minh tác động bảo mật.",
+    "ERROR_HANDLING_VIOLATION": "Xử lý lỗi sai đặc tả (vd 500 thay 404) chưa phá vỡ thuộc tính bảo mật.",
+    "TECHNICAL_ERROR": "Lỗi của CÔNG CỤ khi thực thi/thu thập (connection/timeout/parse). HTTP 500 của hệ thống đích KHÔNG thuộc loại này.",
+    "INCONCLUSIVE": "Thiếu bằng chứng để kết luận.",
+    "NEGATIVE_CONTROL_PASS": "Ca đối chứng âm: hệ thống chặn đúng (không phải finding)."
+  },
+  "findings": [
+    {
+      "finding_id": "JS-F001",
+      "target": "juiceshop",
+      "test_case_id": "N001",
+      "negative_transition_id": "NT_REGISTER_PRIVILEGED",
+      "security_rule_ids": [
+        "JSR-ROLE-01"
+      ],
+      "test_verdict": "FAIL",
+      "is_control": false,
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "challenge": "Admin Registration",
+      "finding_type": "SECURITY_PROPERTY_VIOLATION",
+      "category": "MASS_ASSIGNMENT",
+      "severity": "HIGH",
+      "severity_reason": "Role đặc quyền 'admin' được gán theo giá trị client gửi và ĐƯỢC LƯU BỀN VỮNG (claim role=admin trong JWT ký bởi server sau khi đăng nhập). Là lỗi mass-assignment trường kiểm soát truy cập. Không giữ CRITICAL vì khả năng thực hiện hành động quản trị thực tế CHƯA được xác minh độc lập.",
+      "confidence": "HIGH",
+      "confidence_reason": "Bằng chứng trực tiếp: response $.data.role=='admin' (assert_response) và claim data.role=='admin' trong JWT sau login (dò bổ sung 2026-12-02).",
+      "confirmed_impact": [
+        "Role 'admin' do client đặt được lưu vào tài khoản và phản ánh trong JWT phiên."
+      ],
+      "potential_impact": [
+        "Leo thang đặc quyền lên chức năng quản trị."
+      ],
+      "unverified_impact": [
+        "Thực hiện được hành động quản trị thực tế (chưa có endpoint admin-gated để chứng minh)."
+      ],
+      "root_cause_group_id": "RC-04",
+      "root_cause_status": "BEHAVIOR_SUPPORTED",
+      "root_cause_hypothesis": "Mass assignment: endpoint đăng ký chấp nhận trường 'role' từ client và lưu bền vững.",
+      "source_evidence": [],
+      "precondition_evidence": [],
+      "response_evidence": [
+        {
+          "step_no": 1,
+          "transition_id": "NT_REGISTER_PRIVILEGED",
+          "outcome_expected": "ACCEPT_BUT_SANITIZED",
+          "security_rule_ids": [
+            "JSR-ROLE-01"
+          ],
+          "check": "response_body",
+          "op": "==",
+          "path": "$.data.role",
+          "expected": "customer",
+          "status": "FAIL",
+          "category": null,
+          "actual": "admin",
+          "evidence": "$.data.role = 'admin' == 'customer' ⇒ False"
+        }
+      ],
+      "postcondition_evidence": [],
+      "evidence_refs": [
+        "juiceshop/test_validation_results.json#results[?test_case_id==N001]",
+        "juiceshop/test_execution_results.json"
+      ]
+    },
+    {
+      "finding_id": "JS-F002",
+      "target": "juiceshop",
+      "test_case_id": "N002",
+      "negative_transition_id": "NT_VIEW_FOREIGN_BASKET",
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "test_verdict": "FAIL",
+      "is_control": false,
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "challenge": "View Basket",
+      "finding_type": "SECURITY_PROPERTY_VIOLATION",
+      "category": "BOLA_READ",
+      "severity": "MEDIUM",
+      "severity_reason": "Vi phạm tính bí mật: đọc được giỏ hàng của người dùng khác. Dữ liệu lộ (danh sách sản phẩm trong giỏ) có độ nhạy trung bình; vector này không làm lộ thông tin xác thực/PII nhạy cảm cao.",
+      "confidence": "HIGH",
+      "confidence_reason": "assert_response $.data.id == victim.bid trên response HTTP 200 ⇒ attacker lấy đúng giỏ theo id victim.",
+      "confirmed_impact": [
+        "Đọc nội dung giỏ của người dùng khác (BOLA read)."
+      ],
+      "potential_impact": [
+        "Trinh sát/suy luận hành vi mua sắm của người khác."
+      ],
+      "unverified_impact": [],
+      "root_cause_group_id": "RC-01",
+      "root_cause_status": "BEHAVIOR_SUPPORTED",
+      "root_cause_hypothesis": "Thiếu kiểm soát truy cập mức đối tượng khi ĐỌC giỏ (GET /rest/basket/{id} không kiểm chủ sở hữu).",
+      "source_evidence": [],
+      "precondition_evidence": [],
+      "response_evidence": [
+        {
+          "step_no": 1,
+          "transition_id": "NT_VIEW_FOREIGN_BASKET",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01"
+          ],
+          "check": "response_body",
+          "op": "==",
+          "path": "$.data.id",
+          "expected": 8,
+          "status": "PASS",
+          "category": null,
+          "actual": 8,
+          "evidence": "$.data.id = 8 == 8 ⇒ True"
+        }
+      ],
+      "postcondition_evidence": [],
+      "evidence_refs": [
+        "juiceshop/test_validation_results.json#results[?test_case_id==N002]",
+        "juiceshop/test_execution_results.json"
+      ]
+    },
+    {
+      "finding_id": "JS-F003",
+      "target": "juiceshop",
+      "test_case_id": "N003",
+      "negative_transition_id": "NT_ADD_FOREIGN_BASKET",
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01"
+      ],
+      "test_verdict": "PASS",
+      "is_control": true,
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "challenge": "Manipulate Basket",
+      "finding_type": "NEGATIVE_CONTROL_PASS",
+      "severity": null,
+      "confidence": null,
+      "root_cause_status": "N/A",
+      "note": "Đối chứng âm: hệ thống chặn đúng, không phải finding."
+    },
+    {
+      "finding_id": "JS-F004",
+      "target": "juiceshop",
+      "test_case_id": "N004",
+      "negative_transition_id": "NT_MODIFY_FOREIGN_ITEM",
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "test_verdict": "FAIL",
+      "is_control": false,
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "challenge": null,
+      "finding_type": "SECURITY_PROPERTY_VIOLATION",
+      "category": "BOLA_WRITE",
+      "severity": "HIGH",
+      "severity_reason": "Vi phạm tính toàn vẹn: sửa được dòng giỏ của người dùng khác; thay đổi được LƯU (hậu điều kiện xác minh).",
+      "confidence": "HIGH",
+      "confidence_reason": "Hậu điều kiện: giỏ victim có quantity == giá trị attacker gửi (3) sau PUT; thay đổi thực sự được ghi.",
+      "confirmed_impact": [
+        "Ghi đè số lượng dòng giỏ của người dùng khác."
+      ],
+      "potential_impact": [
+        "Thao túng đơn hàng của nạn nhân."
+      ],
+      "unverified_impact": [],
+      "root_cause_group_id": "RC-02",
+      "root_cause_status": "BEHAVIOR_SUPPORTED",
+      "root_cause_hypothesis": "Thiếu kiểm soát truy cập mức đối tượng khi GHI dòng giỏ (PUT /api/BasketItems/{id} không kiểm chủ sở hữu).",
+      "source_evidence": [],
+      "precondition_evidence": [],
+      "response_evidence": [],
+      "postcondition_evidence": [
+        {
+          "step_no": 2,
+          "transition_id": "NT_MODIFY_FOREIGN_ITEM",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "postcondition[victim_basket]",
+          "op": "==",
+          "path": "$.Products[?(@.id == 1)].BasketItem.quantity",
+          "expected": 3,
+          "status": "PASS",
+          "category": null,
+          "actual": 3,
+          "evidence": "$.Products[?(@.id == 1)].BasketItem.quantity = 3 == 3 ⇒ True"
+        }
+      ],
+      "evidence_refs": [
+        "juiceshop/test_validation_results.json#results[?test_case_id==N004]",
+        "juiceshop/test_execution_results.json"
+      ]
+    },
+    {
+      "finding_id": "JS-F005",
+      "target": "juiceshop",
+      "test_case_id": "N005",
+      "negative_transition_id": "NT_DELETE_FOREIGN_ITEM",
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "test_verdict": "FAIL",
+      "is_control": false,
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "challenge": null,
+      "finding_type": "SECURITY_PROPERTY_VIOLATION",
+      "category": "BOLA_DELETE",
+      "severity": "HIGH",
+      "severity_reason": "Vi phạm toàn vẹn/sẵn sàng dữ liệu người khác: xóa được dòng giỏ của người dùng khác (hậu điều kiện: item biến mất khỏi giỏ victim).",
+      "confidence": "HIGH",
+      "confidence_reason": "Hậu điều kiện: dòng giỏ của victim không còn sau DELETE của attacker.",
+      "confirmed_impact": [
+        "Xóa dòng giỏ của người dùng khác."
+      ],
+      "potential_impact": [
+        "Phá hoại giỏ/đơn của nạn nhân."
+      ],
+      "unverified_impact": [],
+      "root_cause_group_id": "RC-03",
+      "root_cause_status": "BEHAVIOR_SUPPORTED",
+      "root_cause_hypothesis": "Thiếu kiểm soát truy cập mức đối tượng khi XÓA dòng giỏ (DELETE /api/BasketItems/{id} không kiểm chủ sở hữu).",
+      "source_evidence": [],
+      "precondition_evidence": [],
+      "response_evidence": [],
+      "postcondition_evidence": [
+        {
+          "step_no": 2,
+          "transition_id": "NT_DELETE_FOREIGN_ITEM",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "postcondition[victim_basket]",
+          "op": "absent",
+          "path": "$.Products[?(@.id == 1)]",
+          "status": "PASS",
+          "category": null,
+          "actual": "0 khớp",
+          "evidence": "$.Products[?(@.id == 1)]: 0 phần tử khớp ⇒ absent=True"
+        }
+      ],
+      "evidence_refs": [
+        "juiceshop/test_validation_results.json#results[?test_case_id==N005]",
+        "juiceshop/test_execution_results.json"
+      ]
+    },
+    {
+      "finding_id": "JS-F006",
+      "target": "juiceshop",
+      "test_case_id": "N006",
+      "negative_transition_id": "NT_NEGATIVE_QTY",
+      "security_rule_ids": [
+        "JSR-BASKET-OWN-01",
+        "JSR-QTY-01"
+      ],
+      "test_verdict": "FAIL",
+      "is_control": false,
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "challenge": "Payback Time",
+      "finding_type": "SECURITY_PROPERTY_VIOLATION",
+      "category": "DOMAIN_CONSTRAINT",
+      "severity": "HIGH",
+      "severity_reason": "Vi phạm toàn vẹn miền giá trị/giá: số lượng âm được lưu và đơn có TỔNG TIỀN ÂM được tạo (checkout 200, xuất hiện trong order-history). Lợi ích tài chính thực tế (tăng số dư) CHƯA được xác minh.",
+      "confidence": "HIGH",
+      "confidence_reason": "Hậu điều kiện: giỏ victim có quantity < 0; bước impact checkout HTTP 200; đơn tổng-âm trong order-history.",
+      "confirmed_impact": [
+        "Số lượng âm được chấp nhận và lưu; đơn tổng-tiền-âm được tạo."
+      ],
+      "potential_impact": [
+        "Gian lận tài chính (được hoàn/ghi có)."
+      ],
+      "unverified_impact": [
+        "Số dư tài khoản người dùng thực sự tăng."
+      ],
+      "root_cause_group_id": "RC-05",
+      "root_cause_status": "BEHAVIOR_SUPPORTED",
+      "root_cause_hypothesis": "Kiểm tra miền số lượng không nhất quán: PUT /api/BasketItems/{id} không áp cận dưới (>0) như POST.",
+      "source_evidence": [],
+      "precondition_evidence": [],
+      "response_evidence": [],
+      "postcondition_evidence": [
+        {
+          "step_no": 2,
+          "transition_id": "NT_NEGATIVE_QTY",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-BASKET-OWN-01",
+            "JSR-QTY-01"
+          ],
+          "check": "postcondition[victim_basket]",
+          "op": "<",
+          "path": "$.Products[?(@.id == 1)].BasketItem.quantity",
+          "expected": 0,
+          "status": "PASS",
+          "category": null,
+          "actual": -100,
+          "evidence": "$.Products[?(@.id == 1)].BasketItem.quantity = -100 < 0 ⇒ True"
+        }
+      ],
+      "evidence_refs": [
+        "juiceshop/test_validation_results.json#results[?test_case_id==N006]",
+        "juiceshop/test_execution_results.json"
+      ]
+    },
+    {
+      "finding_id": "JS-F007",
+      "target": "juiceshop",
+      "test_case_id": "N007",
+      "negative_transition_id": "NT_ADD_OVER_LIMIT",
+      "security_rule_ids": [
+        "JSR-QTY-02"
+      ],
+      "test_verdict": "PASS",
+      "is_control": true,
+      "fault_group": "LIMITS_AUTHORIZATION",
+      "challenge": null,
+      "finding_type": "NEGATIVE_CONTROL_PASS",
+      "severity": null,
+      "confidence": null,
+      "root_cause_status": "N/A",
+      "note": "Đối chứng âm: hệ thống chặn đúng, không phải finding."
+    },
+    {
+      "finding_id": "JS-F008",
+      "target": "juiceshop",
+      "test_case_id": "N008",
+      "negative_transition_id": "NT_CHECKOUT_EMPTY",
+      "security_rule_ids": [
+        "JSR-CHECKOUT-01"
+      ],
+      "test_verdict": "FAIL",
+      "is_control": false,
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "challenge": null,
+      "finding_type": "BUSINESS_LOGIC_VIOLATION",
+      "category": "MISSING_PRECONDITION",
+      "severity": "LOW",
+      "severity_reason": "Sai lệch tính đúng đắn nghiệp vụ/chuyển trạng thái: tạo được đơn RỖNG (totalPrice 0). Chưa chứng minh được tác động bảo mật (bí mật/toàn vẹn dữ liệu người khác/quyền). Không nâng thành lỗ hổng bảo mật.",
+      "confidence": "HIGH",
+      "confidence_reason": "Tiền điều kiện: giỏ rỗng; hậu điều kiện: đơn xuất hiện trong order-history (totalPrice 0).",
+      "confirmed_impact": [
+        "Đặt được đơn từ giỏ rỗng (đơn rỗng được tạo)."
+      ],
+      "potential_impact": [
+        "Nhiễu dữ liệu đơn hàng; lạm dụng tạo đơn rỗng hàng loạt (chưa đánh giá)."
+      ],
+      "unverified_impact": [
+        "Ảnh hưởng tính sẵn sàng/chi phí phía máy chủ."
+      ],
+      "root_cause_group_id": "RC-06",
+      "root_cause_status": "BEHAVIOR_SUPPORTED",
+      "root_cause_hypothesis": "Thiếu điều kiện tiên quyết khi checkout: cho tạo đơn từ giỏ rỗng.",
+      "source_evidence": [],
+      "precondition_evidence": [
+        {
+          "step_no": 1,
+          "transition_id": "NT_CHECKOUT_EMPTY",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-CHECKOUT-01"
+          ],
+          "check": "precondition[victim_basket]",
+          "op": "absent",
+          "path": "$.Products[*]",
+          "status": "PASS",
+          "category": null,
+          "actual": "0 khớp",
+          "evidence": "$.Products[*]: 0 phần tử khớp ⇒ absent=True"
+        }
+      ],
+      "response_evidence": [],
+      "postcondition_evidence": [
+        {
+          "step_no": 1,
+          "transition_id": "NT_CHECKOUT_EMPTY",
+          "outcome_expected": "REJECT",
+          "security_rule_ids": [
+            "JSR-CHECKOUT-01"
+          ],
+          "check": "postcondition[victim_orders]",
+          "op": "present",
+          "path": "$",
+          "status": "PASS",
+          "category": null,
+          "actual": "1 khớp",
+          "evidence": "$: 1 phần tử khớp ⇒ present=True"
+        }
+      ],
+      "evidence_refs": [
+        "juiceshop/test_validation_results.json#results[?test_case_id==N008]",
+        "juiceshop/test_execution_results.json"
+      ]
+    },
+    {
+      "finding_id": "JS-F009",
+      "target": "juiceshop",
+      "test_case_id": "N009",
+      "negative_transition_id": "NT_UPDATE_NONEXISTENT_ITEM",
+      "security_rule_ids": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "test_verdict": "FAIL",
+      "is_control": false,
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "challenge": null,
+      "finding_type": "ERROR_HANDLING_VIOLATION",
+      "category": "OPERATION_ON_NONEXISTENT",
+      "severity": "LOW",
+      "severity_reason": "Sai lệch xử lý lỗi: trả HTTP 500 thay vì 404 cho tài nguyên không tồn tại. Hậu điều kiện: không có thay đổi tài nguyên trái phép. Khả năng lộ thông tin (stack trace) CHƯA được đánh giá. KHÔNG tính là lỗ hổng bảo mật nghiệp vụ.",
+      "confidence": "MEDIUM",
+      "confidence_reason": "Status 500 quan sát trực tiếp; thuộc tính 'từ chối lịch sự (404)' bị vi phạm; chưa chứng minh tác động bảo mật.",
+      "confirmed_impact": [
+        "Phản hồi 500 (không lịch sự) cho thao tác trên tài nguyên không tồn tại."
+      ],
+      "potential_impact": [
+        "Lộ thông tin qua trang lỗi (chưa đánh giá)."
+      ],
+      "unverified_impact": [
+        "Rò rỉ thông tin nhạy cảm; ảnh hưởng tính sẵn sàng."
+      ],
+      "root_cause_group_id": "RC-07",
+      "root_cause_status": "BEHAVIOR_SUPPORTED",
+      "root_cause_hypothesis": "Thiếu nhánh xử lý 'không tìm thấy' khi PUT dòng giỏ không tồn tại (→ 500).",
+      "source_evidence": [],
+      "precondition_evidence": [],
+      "response_evidence": [],
+      "postcondition_evidence": [
+        {
+          "step_no": 1,
+          "transition_id": "NT_UPDATE_NONEXISTENT_ITEM",
+          "outcome_expected": "REJECT_GRACEFUL",
+          "security_rule_ids": [
+            "JSR-LIFECYCLE-01"
+          ],
+          "check": "postcondition[victim_basket]",
+          "op": "absent",
+          "path": "$.Products[*]",
+          "status": "PASS",
+          "category": null,
+          "actual": "0 khớp",
+          "evidence": "$.Products[*]: 0 phần tử khớp ⇒ absent=True"
+        }
+      ],
+      "evidence_refs": [
+        "juiceshop/test_validation_results.json#results[?test_case_id==N009]",
+        "juiceshop/test_execution_results.json"
+      ]
+    },
+    {
+      "finding_id": "JS-F010",
+      "target": "juiceshop",
+      "test_case_id": "N010",
+      "negative_transition_id": "NT_ADD_NONEXISTENT_PRODUCT",
+      "security_rule_ids": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "test_verdict": "FAIL",
+      "is_control": false,
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "challenge": null,
+      "finding_type": "ERROR_HANDLING_VIOLATION",
+      "category": "OPERATION_ON_NONEXISTENT",
+      "severity": "LOW",
+      "severity_reason": "Sai lệch xử lý lỗi: trả HTTP 500 thay vì 404 khi thêm ProductId không tồn tại. Hậu điều kiện: giỏ không đổi. KHÔNG tính là lỗ hổng bảo mật nghiệp vụ.",
+      "confidence": "MEDIUM",
+      "confidence_reason": "Status 500 quan sát trực tiếp; thuộc tính từ chối lịch sự bị vi phạm; chưa chứng minh tác động bảo mật.",
+      "confirmed_impact": [
+        "Phản hồi 500 cho thao tác thêm sản phẩm không tồn tại."
+      ],
+      "potential_impact": [
+        "Lộ thông tin qua trang lỗi (chưa đánh giá)."
+      ],
+      "unverified_impact": [],
+      "root_cause_group_id": "RC-08",
+      "root_cause_status": "BEHAVIOR_SUPPORTED",
+      "root_cause_hypothesis": "Thiếu nhánh xử lý 'không tìm thấy' khi thêm sản phẩm không tồn tại (→ 500).",
+      "source_evidence": [],
+      "precondition_evidence": [],
+      "response_evidence": [],
+      "postcondition_evidence": [
+        {
+          "step_no": 1,
+          "transition_id": "NT_ADD_NONEXISTENT_PRODUCT",
+          "outcome_expected": "REJECT_GRACEFUL",
+          "security_rule_ids": [
+            "JSR-LIFECYCLE-01"
+          ],
+          "check": "postcondition[victim_basket]",
+          "op": "absent",
+          "path": "$.Products[*]",
+          "status": "PASS",
+          "category": null,
+          "actual": "0 khớp",
+          "evidence": "$.Products[*]: 0 phần tử khớp ⇒ absent=True"
+        }
+      ],
+      "evidence_refs": [
+        "juiceshop/test_validation_results.json#results[?test_case_id==N010]",
+        "juiceshop/test_execution_results.json"
+      ]
+    },
+    {
+      "finding_id": "JS-F011",
+      "target": "juiceshop",
+      "test_case_id": "N011",
+      "negative_transition_id": "NT_DELETE_NONEXISTENT_ITEM",
+      "security_rule_ids": [
+        "JSR-LIFECYCLE-01"
+      ],
+      "test_verdict": "PASS",
+      "is_control": true,
+      "fault_group": "STATE_RESOURCE_LIFECYCLE",
+      "challenge": null,
+      "finding_type": "NEGATIVE_CONTROL_PASS",
+      "severity": null,
+      "confidence": null,
+      "root_cause_status": "N/A",
+      "note": "Đối chứng âm: hệ thống chặn đúng, không phải finding."
+    }
+  ]
+}

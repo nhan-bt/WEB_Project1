@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0",
+  "status_values": {
+    "HYPOTHESIZED": "giả định",
+    "BEHAVIOR_SUPPORTED": "được hỗ trợ bởi hành vi quan sát",
+    "SOURCE_CONFIRMED": "đối chiếu mã nguồn đúng phiên bản",
+    "UNKNOWN": "chưa đủ bằng chứng"
+  },
+  "source_analysis_performed": false,
+  "source_analysis_note": "Không đối chiếu mã nguồn Juice Shop đúng phiên bản trong phạm vi Phần 1; mọi nguyên nhân ở mức BEHAVIOR_SUPPORTED.",
+  "groups": [
+    {
+      "root_cause_id": "RC-01",
+      "hypothesis": "Thiếu kiểm soát truy cập mức đối tượng khi ĐỌC giỏ (GET /rest/basket/{id} không kiểm chủ sở hữu).",
+      "related_findings": [
+        "NT_VIEW_FOREIGN_BASKET"
+      ],
+      "behavior_evidence": "Xem postcondition/response trong normalized_findings.json của finding liên quan.",
+      "source_evidence": null,
+      "status": "BEHAVIOR_SUPPORTED"
+    },
+    {
+      "root_cause_id": "RC-02",
+      "hypothesis": "Thiếu kiểm soát truy cập mức đối tượng khi GHI dòng giỏ (PUT /api/BasketItems/{id} không kiểm chủ sở hữu).",
+      "related_findings": [
+        "NT_MODIFY_FOREIGN_ITEM"
+      ],
+      "behavior_evidence": "Xem postcondition/response trong normalized_findings.json của finding liên quan.",
+      "source_evidence": null,
+      "status": "BEHAVIOR_SUPPORTED"
+    },
+    {
+      "root_cause_id": "RC-03",
+      "hypothesis": "Thiếu kiểm soát truy cập mức đối tượng khi XÓA dòng giỏ (DELETE /api/BasketItems/{id} không kiểm chủ sở hữu).",
+      "related_findings": [
+        "NT_DELETE_FOREIGN_ITEM"
+      ],
+      "behavior_evidence": "Xem postcondition/response trong normalized_findings.json của finding liên quan.",
+      "source_evidence": null,
+      "status": "BEHAVIOR_SUPPORTED"
+    },
+    {
+      "root_cause_id": "RC-04",
+      "hypothesis": "Mass assignment: endpoint đăng ký chấp nhận trường 'role' từ client và lưu bền vững.",
+      "related_findings": [
+        "NT_REGISTER_PRIVILEGED"
+      ],
+      "behavior_evidence": "Xem postcondition/response trong normalized_findings.json của finding liên quan.",
+      "source_evidence": null,
+      "status": "BEHAVIOR_SUPPORTED"
+    },
+    {
+      "root_cause_id": "RC-05",
+      "hypothesis": "Kiểm tra miền số lượng không nhất quán: PUT /api/BasketItems/{id} không áp cận dưới (>0) như POST.",
+      "related_findings": [
+        "NT_NEGATIVE_QTY"
+      ],
+      "behavior_evidence": "Xem postcondition/response trong normalized_findings.json của finding liên quan.",
+      "source_evidence": null,
+      "status": "BEHAVIOR_SUPPORTED"
+    },
+    {
+      "root_cause_id": "RC-06",
+      "hypothesis": "Thiếu điều kiện tiên quyết khi checkout: cho tạo đơn từ giỏ rỗng.",
+      "related_findings": [
+        "NT_CHECKOUT_EMPTY"
+      ],
+      "behavior_evidence": "Xem postcondition/response trong normalized_findings.json của finding liên quan.",
+      "source_evidence": null,
+      "status": "BEHAVIOR_SUPPORTED"
+    },
+    {
+      "root_cause_id": "RC-07",
+      "hypothesis": "Thiếu nhánh xử lý 'không tìm thấy' khi PUT dòng giỏ không tồn tại (→ 500).",
+      "related_findings": [
+        "NT_UPDATE_NONEXISTENT_ITEM"
+      ],
+      "behavior_evidence": "Xem postcondition/response trong normalized_findings.json của finding liên quan.",
+      "source_evidence": null,
+      "status": "BEHAVIOR_SUPPORTED"
+    },
+    {
+      "root_cause_id": "RC-08",
+      "hypothesis": "Thiếu nhánh xử lý 'không tìm thấy' khi thêm sản phẩm không tồn tại (→ 500).",
+      "related_findings": [
+        "NT_ADD_NONEXISTENT_PRODUCT"
+      ],
+      "behavior_evidence": "Xem postcondition/response trong normalized_findings.json của finding liên quan.",
+      "source_evidence": null,
+      "status": "BEHAVIOR_SUPPORTED"
+    }
+  ],
+  "possible_merge": {
+    "note": "RC-01/RC-02/RC-03 CÓ THỂ cùng một nguyên nhân gốc (thiếu object-level authorization) và RC-07/RC-08 có thể cùng (thiếu xử lý not-found), nhưng CHƯA xác minh ở tầng mã nguồn nên không gom. Nếu gom theo cơ chế giả định (chưa xác minh): ~5 nhóm."
+  }
+}
