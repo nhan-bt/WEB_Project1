@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "created_utc": "2026-12-07T06:21:10Z",
+  "git_worktree": {
+    "mechanism": "git worktree add --detach <path> stage4-experimental-baseline-v1^{commit}",
+    "baseline_commit": "671cd52f4b8a5781dc8d91ddeae12fa9b0e2faee",
+    "baseline_tag": "stage4-experimental-baseline-v1",
+    "purpose": "Chạy regression + live validation trên MÃ NGUỒN ĐÓNG BĂNG, cô lập khỏi thay đổi chưa commit của working tree chính.",
+    "cleanup": "git worktree remove --force <path> sau khi xong."
+  },
+  "python": {
+    "version": "Python 3.14.3",
+    "interpreter": ".venv/Scripts/python.exe",
+    "key_packages": {
+      "pytest": "pytest==9.2.0",
+      "httpx": "httpx==0.28.1",
+      "fastapi": "fastapi==0.165.0",
+      "starlette": "starlette==1.10.0",
+      "sqlalchemy": "SQLAlchemy==2.1.9",
+      "pydantic": "pydantic==2.14.4",
+      "uvicorn": "uvicorn==0.54.0",
+      "anyio": "anyio==4.16.0"
+    },
+    "total_packages": 29
+  },
+  "container": {
+    "name": "juice-shop",
+    "repository": "bkimminich/juice-shop",
+    "tag": "latest",
+    "repo_digest": "bkimminich/juice-shop@sha256:877fc77b12d72b42e486eb09b6b1711cc56514306d92006b284e7e7cf076a809",
+    "config_image_id": "sha256:877fc77b12d72b42e486eb09b6b1711cc56514306d92006b284e7e7cf076a809",
+    "digest_verified": true,
+    "juice_shop_version": "20.4.0-SNAPSHOT",
+    "port": "127.0.0.1:3000->3000",
+    "verified_utc": "2026-12-07T06:21:10Z",
+    "docker_server_version_at_run": "29.9.1"
+  },
+  "data_reset": {
+    "mechanism": "docker restart juice-shop (reset scope=suite trong targets/juiceshop.json; executor tự reset trước suite)",
+    "verification": "Đăng ký email marker (201) → docker restart → đăng ký LẠI cùng email → 201 ⇒ DB bị xóa về trạng thái seed.",
+    "verified": true
+  }
+}
