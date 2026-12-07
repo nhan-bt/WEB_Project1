@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "total_negative": 11,
+  "by_test_verdict": {
+    "FAIL": 8,
+    "PASS": 3,
+    "INCONCLUSIVE": 0
+  },
+  "fail_breakdown_by_finding_type": {
+    "SECURITY_PROPERTY_VIOLATION": 5,
+    "BUSINESS_LOGIC_VIOLATION": 1,
+    "ERROR_HANDLING_VIOLATION": 2
+  },
+  "counts": {
+    "security_property_violation": 5,
+    "business_logic_violation": 1,
+    "error_handling_violation": 2,
+    "technical_error": 0,
+    "inconclusive": 0,
+    "negative_controls_pass": 3
+  },
+  "by_fault_group": {
+    "LIMITS_AUTHORIZATION": 5,
+    "STATE_RESOURCE_LIFECYCLE": 3
+  },
+  "by_severity": {
+    "HIGH": 4,
+    "MEDIUM": 1,
+    "LOW": 3
+  },
+  "by_confidence": {
+    "HIGH": 6,
+    "MEDIUM": 2
+  },
+  "root_cause": {
+    "hypothesized_groups_behavior_distinct": 8,
+    "source_confirmed": 0,
+    "possible_merged_groups_unconfirmed": 5,
+    "note": "RC-01/RC-02/RC-03 CÓ THỂ cùng một nguyên nhân gốc (thiếu object-level authorization) và RC-07/RC-08 có thể cùng (thiếu xử lý not-found), nhưng CHƯA xác minh ở tầng mã nguồn nên không gom. Nếu gom theo cơ chế giả định (chưa xác minh): ~5 nhóm."
+  }
+}

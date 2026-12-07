@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "created_utc": "2026-12-07T06:21:10Z",
+  "source_tree": "frozen git worktree @ 671cd52 (tag stage4-experimental-baseline-v1)",
+  "target": {
+    "container": "juice-shop",
+    "repo_digest": "sha256:877fc77b...",
+    "version": "20.4.0-SNAPSHOT"
+  },
+  "runs": 3,
+  "per_run_summary": {
+    "total": 37,
+    "by_verdict": {
+      "FAIL": 8,
+      "PASS": 29
+    },
+    "faults_detected": 8,
+    "controls_passed": 3,
+    "controls_total": 3
+  },
+  "verdict_by_negative_transition": {
+    "NT_REGISTER_PRIVILEGED": "FAIL",
+    "NT_VIEW_FOREIGN_BASKET": "FAIL",
+    "NT_ADD_FOREIGN_BASKET": "PASS",
+    "NT_MODIFY_FOREIGN_ITEM": "FAIL",
+    "NT_DELETE_FOREIGN_ITEM": "FAIL",
+    "NT_NEGATIVE_QTY": "FAIL",
+    "NT_ADD_OVER_LIMIT": "PASS",
+    "NT_CHECKOUT_EMPTY": "FAIL",
+    "NT_UPDATE_NONEXISTENT_ITEM": "FAIL",
+    "NT_ADD_NONEXISTENT_PRODUCT": "FAIL",
+    "NT_DELETE_NONEXISTENT_ITEM": "PASS"
+  },
+  "determinism": {
+    "identical_across_runs": true,
+    "note": "3 lần chạy liên tiếp (mỗi lần executor reset bằng docker restart) cho verdict giống hệt nhau."
+  },
+  "matches_normalized_baseline": {
+    "expected_faults": 8,
+    "observed_faults": 8,
+    "security_property_violation": 5,
+    "business_logic_violation": 1,
+    "error_handling_violation": 2,
+    "negative_controls_pass": 3,
+    "match": true,
+    "note": "Khớp finding_classification_summary.json (chuẩn hóa từ cùng tập kết quả)."
+  },
+  "data_reset_verification": {
+    "mechanism": "docker restart juice-shop",
+    "db_wiped_confirmed": true,
+    "method": "re-register marker email -> 201 sau restart"
+  }
+}

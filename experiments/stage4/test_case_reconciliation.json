@@ -1,0 +1,318 @@
+{
+  "schema_version": "1.0",
+  "created_utc": "2026-12-07T10:47:57Z",
+  "source_tree": "frozen git worktree @ 671cd52 (tag stage4-experimental-baseline-v1)",
+  "baseline": "git show 671cd52:juiceshop/test_validation_results.json",
+  "rerun": "pipeline re-run live trên container đã xác minh",
+  "total_cases": 37,
+  "matches": 37,
+  "mismatches": 0,
+  "mismatch_rows": [],
+  "baseline_by_verdict": {
+    "FAIL": 8,
+    "PASS": 29
+  },
+  "rerun_by_verdict": {
+    "FAIL": 8,
+    "PASS": 29
+  },
+  "reproducible": true,
+  "rows": [
+    {
+      "test_case_id": "N001",
+      "type": "NEGATIVE",
+      "negative_transition_id": "NT_REGISTER_PRIVILEGED",
+      "baseline_verdict": "FAIL",
+      "rerun_verdict": "FAIL",
+      "match": true
+    },
+    {
+      "test_case_id": "N002",
+      "type": "NEGATIVE",
+      "negative_transition_id": "NT_VIEW_FOREIGN_BASKET",
+      "baseline_verdict": "FAIL",
+      "rerun_verdict": "FAIL",
+      "match": true
+    },
+    {
+      "test_case_id": "N003",
+      "type": "NEGATIVE",
+      "negative_transition_id": "NT_ADD_FOREIGN_BASKET",
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "N004",
+      "type": "NEGATIVE",
+      "negative_transition_id": "NT_MODIFY_FOREIGN_ITEM",
+      "baseline_verdict": "FAIL",
+      "rerun_verdict": "FAIL",
+      "match": true
+    },
+    {
+      "test_case_id": "N005",
+      "type": "NEGATIVE",
+      "negative_transition_id": "NT_DELETE_FOREIGN_ITEM",
+      "baseline_verdict": "FAIL",
+      "rerun_verdict": "FAIL",
+      "match": true
+    },
+    {
+      "test_case_id": "N006",
+      "type": "NEGATIVE",
+      "negative_transition_id": "NT_NEGATIVE_QTY",
+      "baseline_verdict": "FAIL",
+      "rerun_verdict": "FAIL",
+      "match": true
+    },
+    {
+      "test_case_id": "N007",
+      "type": "NEGATIVE",
+      "negative_transition_id": "NT_ADD_OVER_LIMIT",
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "N008",
+      "type": "NEGATIVE",
+      "negative_transition_id": "NT_CHECKOUT_EMPTY",
+      "baseline_verdict": "FAIL",
+      "rerun_verdict": "FAIL",
+      "match": true
+    },
+    {
+      "test_case_id": "N009",
+      "type": "NEGATIVE",
+      "negative_transition_id": "NT_UPDATE_NONEXISTENT_ITEM",
+      "baseline_verdict": "FAIL",
+      "rerun_verdict": "FAIL",
+      "match": true
+    },
+    {
+      "test_case_id": "N010",
+      "type": "NEGATIVE",
+      "negative_transition_id": "NT_ADD_NONEXISTENT_PRODUCT",
+      "baseline_verdict": "FAIL",
+      "rerun_verdict": "FAIL",
+      "match": true
+    },
+    {
+      "test_case_id": "N011",
+      "type": "NEGATIVE",
+      "negative_transition_id": "NT_DELETE_NONEXISTENT_ITEM",
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P001",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P002",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P003",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P004",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P005",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P006",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P007",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P008",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P009",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P010",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P011",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P012",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P014",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P015",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P019",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P023",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P028",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P033",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P034",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P035",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P036",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P042",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P044",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P046",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P051",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    },
+    {
+      "test_case_id": "P052",
+      "type": "POSITIVE",
+      "negative_transition_id": null,
+      "baseline_verdict": "PASS",
+      "rerun_verdict": "PASS",
+      "match": true
+    }
+  ]
+}

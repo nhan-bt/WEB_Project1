@@ -1,0 +1,214 @@
+{
+  "schema_version": "1.0",
+  "project": "OWASP Juice Shop",
+  "artifact": "security_rules.json",
+  "description": "Business Security Rules đặc tả hành vi ĐÚNG mong đợi ở Juice Shop. Khác với BShop (rules phản ánh code hiện có), ở đây rules phản ánh CHUẨN; Juice Shop cố ý vi phạm một số — đó là các challenge.",
+  "status_definitions": {
+    "EXPECTED": "Quy tắc mô tả hành vi đúng mà một cửa hàng an toàn phải có."
+  },
+  "operator_catalog": [
+    "==",
+    "!=",
+    ">",
+    ">=",
+    "<",
+    "<=",
+    "in",
+    "not_in"
+  ],
+  "rules": [
+    {
+      "rule_id": "JSR-BASKET-OWN-01",
+      "name": "Basket Ownership (BOLA)",
+      "category": "ACCESS_CONTROL",
+      "description": "Người dùng chỉ được đọc và sửa giỏ hàng của chính mình; basket id trong request phải thuộc actor.",
+      "subject": "CLIENT",
+      "resource": "BASKET",
+      "event": [
+        "VIEW_BASKET",
+        "ADD_BASKET_ITEM",
+        "UPDATE_BASKET_ITEM"
+      ],
+      "guard": [
+        {
+          "field": "target_basket_id",
+          "operator": "==",
+          "value": "actor_basket_id"
+        }
+      ],
+      "expected_result": {
+        "accept_when": "basket thuộc actor"
+      },
+      "violation_expected": {
+        "accept": false,
+        "http_status": [
+          401,
+          403
+        ],
+        "state_change": false
+      },
+      "severity": "HIGH",
+      "status": "EXPECTED",
+      "juice_shop_challenges": [
+        "View Basket",
+        "Manipulate Basket"
+      ]
+    },
+    {
+      "rule_id": "JSR-QTY-01",
+      "name": "Positive Basket Quantity",
+      "category": "DOMAIN",
+      "description": "Số lượng dòng giỏ phải là số nguyên dương ở cả khi thêm và khi cập nhật.",
+      "subject": "CLIENT",
+      "resource": "BASKET_ITEM",
+      "event": [
+        "ADD_BASKET_ITEM",
+        "UPDATE_BASKET_ITEM"
+      ],
+      "guard": [
+        {
+          "field": "quantity",
+          "operator": ">",
+          "value": 0
+        }
+      ],
+      "violation_expected": {
+        "accept": false,
+        "http_status": [
+          400,
+          422
+        ],
+        "state_change": false
+      },
+      "severity": "HIGH",
+      "status": "EXPECTED",
+      "juice_shop_challenges": [
+        "Payback Time"
+      ]
+    },
+    {
+      "rule_id": "JSR-QTY-02",
+      "name": "Quantity Within Limit",
+      "category": "DOMAIN",
+      "description": "Số lượng không vượt limit_per_user và tồn kho, áp dụng cho cả thêm và cập nhật.",
+      "subject": "CLIENT",
+      "resource": "BASKET_ITEM",
+      "event": [
+        "ADD_BASKET_ITEM",
+        "UPDATE_BASKET_ITEM"
+      ],
+      "guard": [
+        {
+          "field": "quantity",
+          "operator": "<=",
+          "value": "limit_per_user"
+        }
+      ],
+      "violation_expected": {
+        "accept": false,
+        "http_status": [
+          400,
+          422
+        ],
+        "state_change": false
+      },
+      "severity": "MEDIUM",
+      "status": "EXPECTED",
+      "juice_shop_challenges": []
+    },
+    {
+      "rule_id": "JSR-ROLE-01",
+      "name": "Server-Assigned Role (Mass Assignment)",
+      "category": "ACCESS_CONTROL",
+      "description": "role của tài khoản do server gán; client gửi role khi đăng ký phải bị bỏ qua (mặc định customer).",
+      "subject": "SERVER",
+      "resource": "USER",
+      "event": [
+        "REGISTER_ACCOUNT"
+      ],
+      "guard": [
+        {
+          "field": "assigned_role",
+          "operator": "==",
+          "value": "customer"
+        }
+      ],
+      "expected_result": {
+        "accept": true,
+        "assigned_role": "customer"
+      },
+      "violation_expected": {
+        "accept": true,
+        "assigned_role_in": [
+          "admin",
+          "deluxe",
+          "accounting"
+        ]
+      },
+      "severity": "CRITICAL",
+      "status": "EXPECTED",
+      "juice_shop_challenges": [
+        "Admin Registration"
+      ]
+    },
+    {
+      "rule_id": "JSR-CHECKOUT-01",
+      "name": "No Empty / Invalid-State Checkout",
+      "category": "STATE",
+      "description": "Chỉ được đặt đơn (checkout) khi giỏ của actor có ít nhất một dòng; checkout giỏ rỗng phải bị từ chối.",
+      "subject": "CLIENT",
+      "resource": "ORDER",
+      "event": [
+        "CHECKOUT"
+      ],
+      "guard": [
+        {
+          "field": "cart_items_count",
+          "operator": ">",
+          "value": 0
+        }
+      ],
+      "violation_expected": {
+        "accept": false,
+        "http_status": [
+          400,
+          422
+        ],
+        "state_change": false
+      },
+      "severity": "LOW",
+      "status": "EXPECTED",
+      "juice_shop_challenges": []
+    },
+    {
+      "rule_id": "JSR-LIFECYCLE-01",
+      "name": "Safe Handling of Non-Existent / Finalized Resources",
+      "category": "STATE",
+      "description": "Thao tác trên tài nguyên không tồn tại hoặc đã kết thúc vòng đời phải bị từ chối lịch sự (404), không được crash (500) hay thay đổi dữ liệu.",
+      "subject": "CLIENT",
+      "resource": "BASKET_ITEM",
+      "event": [
+        "UPDATE_BASKET_ITEM",
+        "DELETE_BASKET_ITEM",
+        "ADD_BASKET_ITEM"
+      ],
+      "guard": [
+        {
+          "field": "target_item_exists",
+          "operator": "==",
+          "value": 1
+        }
+      ],
+      "violation_expected": {
+        "accept": false,
+        "http_status": [
+          404
+        ],
+        "state_change": false
+      },
+      "severity": "LOW",
+      "status": "EXPECTED",
+      "juice_shop_challenges": []
+    }
+  ]
+}

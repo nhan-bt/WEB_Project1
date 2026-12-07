@@ -1,0 +1,150 @@
+{
+  "schema_version": "1.0",
+  "scale": [
+    "CRITICAL",
+    "HIGH",
+    "MEDIUM",
+    "LOW",
+    "INFO",
+    "UNASSESSED"
+  ],
+  "note": "Severity theo tác động ĐÃ xác minh; confidence tách riêng; không dùng CVSS giả định.",
+  "assessments": [
+    {
+      "finding_id": "JS-F001",
+      "negative_transition_id": "NT_REGISTER_PRIVILEGED",
+      "severity_old": "CRITICAL",
+      "severity": "HIGH",
+      "severity_reason": "Role đặc quyền 'admin' được gán theo giá trị client gửi và ĐƯỢC LƯU BỀN VỮNG (claim role=admin trong JWT ký bởi server sau khi đăng nhập). Là lỗi mass-assignment trường kiểm soát truy cập. Không giữ CRITICAL vì khả năng thực hiện hành động quản trị thực tế CHƯA được xác minh độc lập.",
+      "confidence": "HIGH",
+      "confidence_reason": "Bằng chứng trực tiếp: response $.data.role=='admin' (assert_response) và claim data.role=='admin' trong JWT sau login (dò bổ sung 2026-12-02).",
+      "confirmed_impact": [
+        "Role 'admin' do client đặt được lưu vào tài khoản và phản ánh trong JWT phiên."
+      ],
+      "potential_impact": [
+        "Leo thang đặc quyền lên chức năng quản trị."
+      ],
+      "unverified_impact": [
+        "Thực hiện được hành động quản trị thực tế (chưa có endpoint admin-gated để chứng minh)."
+      ]
+    },
+    {
+      "finding_id": "JS-F002",
+      "negative_transition_id": "NT_VIEW_FOREIGN_BASKET",
+      "severity_old": "HIGH",
+      "severity": "MEDIUM",
+      "severity_reason": "Vi phạm tính bí mật: đọc được giỏ hàng của người dùng khác. Dữ liệu lộ (danh sách sản phẩm trong giỏ) có độ nhạy trung bình; vector này không làm lộ thông tin xác thực/PII nhạy cảm cao.",
+      "confidence": "HIGH",
+      "confidence_reason": "assert_response $.data.id == victim.bid trên response HTTP 200 ⇒ attacker lấy đúng giỏ theo id victim.",
+      "confirmed_impact": [
+        "Đọc nội dung giỏ của người dùng khác (BOLA read)."
+      ],
+      "potential_impact": [
+        "Trinh sát/suy luận hành vi mua sắm của người khác."
+      ],
+      "unverified_impact": []
+    },
+    {
+      "finding_id": "JS-F004",
+      "negative_transition_id": "NT_MODIFY_FOREIGN_ITEM",
+      "severity_old": "HIGH",
+      "severity": "HIGH",
+      "severity_reason": "Vi phạm tính toàn vẹn: sửa được dòng giỏ của người dùng khác; thay đổi được LƯU (hậu điều kiện xác minh).",
+      "confidence": "HIGH",
+      "confidence_reason": "Hậu điều kiện: giỏ victim có quantity == giá trị attacker gửi (3) sau PUT; thay đổi thực sự được ghi.",
+      "confirmed_impact": [
+        "Ghi đè số lượng dòng giỏ của người dùng khác."
+      ],
+      "potential_impact": [
+        "Thao túng đơn hàng của nạn nhân."
+      ],
+      "unverified_impact": []
+    },
+    {
+      "finding_id": "JS-F005",
+      "negative_transition_id": "NT_DELETE_FOREIGN_ITEM",
+      "severity_old": "HIGH",
+      "severity": "HIGH",
+      "severity_reason": "Vi phạm toàn vẹn/sẵn sàng dữ liệu người khác: xóa được dòng giỏ của người dùng khác (hậu điều kiện: item biến mất khỏi giỏ victim).",
+      "confidence": "HIGH",
+      "confidence_reason": "Hậu điều kiện: dòng giỏ của victim không còn sau DELETE của attacker.",
+      "confirmed_impact": [
+        "Xóa dòng giỏ của người dùng khác."
+      ],
+      "potential_impact": [
+        "Phá hoại giỏ/đơn của nạn nhân."
+      ],
+      "unverified_impact": []
+    },
+    {
+      "finding_id": "JS-F006",
+      "negative_transition_id": "NT_NEGATIVE_QTY",
+      "severity_old": "HIGH",
+      "severity": "HIGH",
+      "severity_reason": "Vi phạm toàn vẹn miền giá trị/giá: số lượng âm được lưu và đơn có TỔNG TIỀN ÂM được tạo (checkout 200, xuất hiện trong order-history). Lợi ích tài chính thực tế (tăng số dư) CHƯA được xác minh.",
+      "confidence": "HIGH",
+      "confidence_reason": "Hậu điều kiện: giỏ victim có quantity < 0; bước impact checkout HTTP 200; đơn tổng-âm trong order-history.",
+      "confirmed_impact": [
+        "Số lượng âm được chấp nhận và lưu; đơn tổng-tiền-âm được tạo."
+      ],
+      "potential_impact": [
+        "Gian lận tài chính (được hoàn/ghi có)."
+      ],
+      "unverified_impact": [
+        "Số dư tài khoản người dùng thực sự tăng."
+      ]
+    },
+    {
+      "finding_id": "JS-F008",
+      "negative_transition_id": "NT_CHECKOUT_EMPTY",
+      "severity_old": "LOW",
+      "severity": "LOW",
+      "severity_reason": "Sai lệch tính đúng đắn nghiệp vụ/chuyển trạng thái: tạo được đơn RỖNG (totalPrice 0). Chưa chứng minh được tác động bảo mật (bí mật/toàn vẹn dữ liệu người khác/quyền). Không nâng thành lỗ hổng bảo mật.",
+      "confidence": "HIGH",
+      "confidence_reason": "Tiền điều kiện: giỏ rỗng; hậu điều kiện: đơn xuất hiện trong order-history (totalPrice 0).",
+      "confirmed_impact": [
+        "Đặt được đơn từ giỏ rỗng (đơn rỗng được tạo)."
+      ],
+      "potential_impact": [
+        "Nhiễu dữ liệu đơn hàng; lạm dụng tạo đơn rỗng hàng loạt (chưa đánh giá)."
+      ],
+      "unverified_impact": [
+        "Ảnh hưởng tính sẵn sàng/chi phí phía máy chủ."
+      ]
+    },
+    {
+      "finding_id": "JS-F009",
+      "negative_transition_id": "NT_UPDATE_NONEXISTENT_ITEM",
+      "severity_old": "LOW",
+      "severity": "LOW",
+      "severity_reason": "Sai lệch xử lý lỗi: trả HTTP 500 thay vì 404 cho tài nguyên không tồn tại. Hậu điều kiện: không có thay đổi tài nguyên trái phép. Khả năng lộ thông tin (stack trace) CHƯA được đánh giá. KHÔNG tính là lỗ hổng bảo mật nghiệp vụ.",
+      "confidence": "MEDIUM",
+      "confidence_reason": "Status 500 quan sát trực tiếp; thuộc tính 'từ chối lịch sự (404)' bị vi phạm; chưa chứng minh tác động bảo mật.",
+      "confirmed_impact": [
+        "Phản hồi 500 (không lịch sự) cho thao tác trên tài nguyên không tồn tại."
+      ],
+      "potential_impact": [
+        "Lộ thông tin qua trang lỗi (chưa đánh giá)."
+      ],
+      "unverified_impact": [
+        "Rò rỉ thông tin nhạy cảm; ảnh hưởng tính sẵn sàng."
+      ]
+    },
+    {
+      "finding_id": "JS-F010",
+      "negative_transition_id": "NT_ADD_NONEXISTENT_PRODUCT",
+      "severity_old": "LOW",
+      "severity": "LOW",
+      "severity_reason": "Sai lệch xử lý lỗi: trả HTTP 500 thay vì 404 khi thêm ProductId không tồn tại. Hậu điều kiện: giỏ không đổi. KHÔNG tính là lỗ hổng bảo mật nghiệp vụ.",
+      "confidence": "MEDIUM",
+      "confidence_reason": "Status 500 quan sát trực tiếp; thuộc tính từ chối lịch sự bị vi phạm; chưa chứng minh tác động bảo mật.",
+      "confirmed_impact": [
+        "Phản hồi 500 cho thao tác thêm sản phẩm không tồn tại."
+      ],
+      "potential_impact": [
+        "Lộ thông tin qua trang lỗi (chưa đánh giá)."
+      ],
+      "unverified_impact": []
+    }
+  ]
+}

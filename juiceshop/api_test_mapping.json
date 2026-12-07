@@ -1,0 +1,75 @@
+{
+  "schema_version": "1.0",
+  "project": "OWASP Juice Shop",
+  "description": "Ánh xạ transition EFSM ↔ endpoint thật của Juice Shop và các probe quan sát. Dùng để truy vết và viết test case; executor lấy method/path từ efsm_model.json. (Data generator của BShop chưa sinh được test case cho model này — xem juiceshop/README.md.)",
+  "transitions": {
+    "T_REGISTER": {
+      "method": "POST",
+      "path": "/api/Users/",
+      "body": [
+        "email",
+        "password",
+        "passwordRepeat",
+        "role?"
+      ],
+      "capture": {
+        "user_id": "$.data.id",
+        "assigned_role": "$.data.role"
+      }
+    },
+    "T_LOGIN": {
+      "method": "POST",
+      "path": "/rest/user/login",
+      "body": [
+        "email",
+        "password"
+      ],
+      "capture": {
+        "token": "$.authentication.token",
+        "bid": "$.authentication.bid"
+      }
+    },
+    "T_ADD_ITEM": {
+      "method": "POST",
+      "path": "/api/BasketItems/",
+      "body": [
+        "ProductId",
+        "BasketId",
+        "quantity"
+      ],
+      "capture": {
+        "basket_item_id": "$.data.id"
+      }
+    },
+    "T_UPDATE_ITEM": {
+      "method": "PUT",
+      "path": "/api/BasketItems/{item_id}",
+      "body": [
+        "quantity"
+      ]
+    },
+    "T_VIEW_BASKET": {
+      "method": "GET",
+      "path": "/rest/basket/{bid}",
+      "body": []
+    }
+  },
+  "probes": {
+    "victim_basket": {
+      "method": "GET",
+      "path": "/rest/basket/{victim.bid}",
+      "actor": "victim"
+    },
+    "attacker_basket": {
+      "method": "GET",
+      "path": "/rest/basket/{attacker.bid}",
+      "actor": "attacker"
+    },
+    "stock": {
+      "method": "GET",
+      "path": "/api/Quantitys/",
+      "actor": "victim"
+    }
+  },
+  "catalog_note": "Juice Shop seed sản phẩm 1 = 'Apple Juice (1000ml)', limitPerUser 5. Tồn kho đổi mỗi lần khởi động container nên test không ghi cứng; đọc lúc chạy qua probe 'stock'."
+}

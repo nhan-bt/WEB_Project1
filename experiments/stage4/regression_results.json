@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "created_utc": "2026-12-07T06:21:10Z",
+  "runner": "pytest -q -p no:cacheprovider",
+  "frozen_worktree_full_suite": {
+    "passed": 835,
+    "failed": 9,
+    "skipped": 4,
+    "failed_tests": [
+      "tests/test_api_test_executor.py::TestTechnicalErrors::test_real_connection_refused",
+      "tests/test_result_validator.py::TestValidCases::test_http_4xx_is_not_automatically_fail",
+      "tests/test_result_validator.py::TestAggregation::test_completed_is_not_assumed_passed",
+      "tests/test_result_validator.py::TestTraceabilityAndSafety::test_assertion_traceability_fields",
+      "tests/test_result_validator.py::TestLoaderAndCli::test_real_inputs_are_consistent",
+      "tests/test_result_validator.py::TestLoaderAndCli::test_cli_errors_and_fail_exit_code",
+      "tests/test_test_data_generator.py::TestSelectionAndOutput::test_delivered_files_match_generator_output",
+      "tests/test_test_data_generator.py::TestCoreExtensionAndScope::test_part1_guard_data_is_byte_identical",
+      "tests/test_test_data_generator.py::TestCoreExtensionAndScope::test_baseline_files_are_untouched"
+    ]
+  },
+  "main_tree_full_suite_reference": {
+    "passed": 844,
+    "failed": 0,
+    "skipped": 4,
+    "note": "Main tree PASS đầy đủ vì có thay đổi CHƯA COMMIT (ngoài phạm vi) làm các artifact BShop/assertion nhất quán."
+  },
+  "juiceshop_scope_in_frozen_worktree": {
+    "files": [
+      "tests/test_target_profile.py",
+      "tests/test_assertion_validator.py",
+      "tests/test_compare_challenges.py",
+      "tests/test_juiceshop_pipeline.py"
+    ],
+    "passed": 84,
+    "failed": 0,
+    "conclusion": "Công việc EFSM/Juice Shop (Giai đoạn 3–4): 0 regression trên mã nguồn đóng băng."
+  },
+  "failure_root_cause": {
+    "classification": "KHÔNG do công việc Juice Shop/EFSM; là khác biệt committed-vs-working-tree của BShop/core.",
+    "uncommitted_delta_responsible": {
+      "tests/test_api_test_executor.py": "1 dòng nới điều kiện timing: assert kind in {CONNECTION_ERROR, TIMEOUT} (committed chỉ CONNECTION_ERROR) → test_real_connection_refused fail trên máy trả TIMEOUT.",
+      "test_validation_results.json (root BShop)": "Phiên bản working-tree đã căn chỉnh với generator/validator BShop; bản committed stale ⇒ các test so khớp/byte-identical fail.",
+      "all_9_failures_scope": "BShop/core (test_result_validator, test_test_data_generator, test_api_test_executor). KHÔNG có test nào thuộc Juice Shop/assertion_validator/compare_challenges/target_profile."
+    },
+    "verification": "Cùng 5 test đại diện PASS trong main tree, FAIL trong worktree ⇒ nguyên nhân là delta chưa commit, không phải lỗi mới.",
+    "recommendation": "Commit phần căn chỉnh BShop còn tồn (hoặc regenerate baseline + nới assert timing) để commit baseline tự-chứa cho regression đầy đủ. Nằm NGOÀI phạm vi nhiệm vụ chuẩn hóa Juice Shop; ghi nhận là hạn chế."
+  }
+}
