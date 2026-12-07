@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "created_utc": "2026-12-07T10:47:57Z",
+  "test_file": "tests/test_juiceshop_live.py",
+  "runner": "JUICE_SHOP_URL=http://127.0.0.1:3000 pytest -q (frozen worktree)",
+  "target": {
+    "container": "juice-shop",
+    "repo_digest": "sha256:877fc77b...",
+    "version": "20.4.0-SNAPSHOT"
+  },
+  "tests": [
+    "test_profile_sessions_and_probes_work",
+    "test_steps_run_as_their_actor_and_capture",
+    "test_known_idor_is_observable",
+    "test_no_secret_in_result"
+  ],
+  "result": {
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0
+  },
+  "note": "Kiểm thử tích hợp trực tiếp với instance thật: dựng phiên actor + probe, xác minh IDOR quan sát được, và không rò rỉ bí mật."
+}
